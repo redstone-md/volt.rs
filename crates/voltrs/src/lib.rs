@@ -34,6 +34,7 @@ mod flash;
 mod handlers;
 #[cfg(feature = "images")]
 mod images;
+mod keys;
 mod metadata;
 mod multipart;
 mod response;

@@ -185,6 +185,23 @@ impl Cookie {
         }
     }
 
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn value(&self) -> &str {
+        &self.value
+    }
+
+    pub(crate) fn expires_at(&self) -> u64 {
+        crate::keys::expiry(self.max_age)
+    }
+
+    pub(crate) fn with_value(mut self, value: String) -> Self {
+        self.value = value;
+        self
+    }
+
     /// A cookie that expires immediately.
     pub fn removal(name: impl Into<String>) -> Self {
         Self::new(name, "").max_age(0)

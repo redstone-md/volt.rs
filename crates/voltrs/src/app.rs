@@ -18,6 +18,7 @@ pub struct App {
     root: PathBuf,
     state: State,
     middleware: Vec<Middleware>,
+    secret: Option<Vec<u8>>,
 }
 
 impl Default for App {
@@ -32,7 +33,7 @@ impl App {
             .map(PathBuf::from)
             .or_else(|| std::env::current_dir().ok())
             .unwrap_or_else(|| PathBuf::from("."));
-        Self { root, state: State::default(), middleware: Vec::new() }
+        Self { root, state: State::default(), middleware: Vec::new(), secret: None }
     }
 
     /// Project directory containing `volt.toml` and `.volt/`.
@@ -45,6 +46,19 @@ impl App {
     pub fn state<T: Send + Sync + 'static>(mut self, value: T) -> Self {
         self.state.insert(value);
         self
+    }
+
+    /// Secret (at least 32 bytes) for signed and private cookies, instead of the `VOLT_SECRET` variable.
+    pub fn secret(mut self, secret: impl AsRef<[u8]>) -> Self {
+        self.secret = Some(secret.as_ref().to_vec());
+        self
+    }
+
+    fn install_secret(&self) -> Result<()> {
+        match &self.secret {
+            Some(secret) => crate::keys::install(secret),
+            None => Ok(()),
+        }
     }
 
     /// Runs before routing. Returning `Some` short-circuits the request.
@@ -84,6 +98,7 @@ impl App {
 
     /// Binds the configured address and serves until SIGINT or SIGTERM.
     pub async fn serve(self) -> Result<()> {
+        self.install_secret()?;
         let config = Config::load(&self.root)?;
         let address = format!("{}:{}", config.server.host, config.server.port);
         let port = config.server.port;
@@ -100,6 +115,7 @@ impl App {
 
     /// Loads the build without binding a listener, to render pages ahead of time.
     pub fn static_renderer(self) -> Result<StaticRenderer> {
+        self.install_secret()?;
         let config = Config::load(&self.root)?;
         Ok(StaticRenderer { server: Server::new(config, self.state, self.middleware)? })
     }

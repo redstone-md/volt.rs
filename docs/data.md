@@ -381,9 +381,24 @@ Every loader, action and handler can take `ctx: Ctx` as its first argument.
 | `ctx.state::<T>()` | shared state |
 | `ctx.insert_extension(v)` / `ctx.extension::<T>()` / `ctx.require_extension::<T>()` | per-request values, see [guards](#guards) |
 | `ctx.set_cookie(Cookie::new("session", id))` | adds `Set-Cookie` |
+| `ctx.set_signed_cookie(c)?` / `ctx.signed_cookie(name)`, `ctx.set_private_cookie(c)?` / `ctx.private_cookie(name)` | [signed and private cookies](#signed-and-private-cookies) |
 | `ctx.set_header(name, value)` / `ctx.set_status(code)` | response headers and status |
 | `ctx.method()`, `ctx.path()`, `ctx.remote_addr()`, `ctx.elapsed()` | request info |
 | `ctx.revalidate()` / `ctx.revalidate_path("/blog/x")` / `ctx.revalidate_prefix("/blog")` | purges cached pages and client route data, see [revalidation](#revalidation) |
+
+## Signed and private cookies
+
+```rust
+ctx.set_signed_cookie(Cookie::new("cart", "3 items").max_age(86_400))?; // readable, tamper-proof
+let cart = ctx.signed_cookie("cart"); // Option<String>
+
+ctx.set_private_cookie(Cookie::new("session", user_id.to_string()).secure(true))?; // encrypted
+let user_id = ctx.private_cookie("session");
+```
+
+- Signed cookies carry an HMAC-SHA256 tag; private cookies are encrypted with ChaCha20-Poly1305. Both bind the cookie name and the `Max-Age` expiry into what is protected, so a value cannot be moved to another cookie name or kept past its age by the client. A cookie that fails any check reads as `None`.
+- The keys are derived (HKDF) from `VOLT_SECRET` or `App::new().secret(...)`, at least 32 bytes. Rotating the secret signs everyone out of cookie-based sessions.
+- Store an ID or small state, not documents: browsers keep about 4 KB per cookie. For server-side sessions, keep a random session ID in a private cookie and the data in your database.
 
 ## State and middleware
 

@@ -319,6 +319,34 @@ impl Ctx {
         }
     }
 
+    /// Sets a cookie whose value the client can read but not change: an HMAC-SHA256 signature over the
+    /// name, value and expiry is appended. Needs `VOLT_SECRET` or [`crate::App::secret`].
+    pub fn set_signed_cookie(&self, cookie: Cookie) -> Result<()> {
+        let value = crate::keys::sign(cookie.name(), cookie.value(), cookie.expires_at())?;
+        self.set_cookie(cookie.with_value(value));
+        Ok(())
+    }
+
+    /// The value of a cookie set with [`Ctx::set_signed_cookie`]; `None` when it is missing, altered,
+    /// renamed or past its `Max-Age`.
+    pub fn signed_cookie(&self, name: &str) -> Option<String> {
+        crate::keys::verify(name, &self.cookie(name)?)
+    }
+
+    /// Sets a cookie the client can neither read nor change (ChaCha20-Poly1305). Needs `VOLT_SECRET`
+    /// or [`crate::App::secret`].
+    pub fn set_private_cookie(&self, cookie: Cookie) -> Result<()> {
+        let value = crate::keys::seal(cookie.name(), cookie.value(), cookie.expires_at())?;
+        self.set_cookie(cookie.with_value(value));
+        Ok(())
+    }
+
+    /// The value of a cookie set with [`Ctx::set_private_cookie`]; `None` when it is missing, altered,
+    /// renamed or past its `Max-Age`.
+    pub fn private_cookie(&self, name: &str) -> Option<String> {
+        crate::keys::open(name, &self.cookie(name)?)
+    }
+
     pub fn remove_cookie(&self, name: &str) {
         self.set_cookie(Cookie::removal(name));
     }

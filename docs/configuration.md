@@ -95,6 +95,7 @@ Unknown keys are rejected, so typos fail loudly.
 | --- | --- |
 | `PORT`, `HOST` | override `server.port` and `server.host` |
 | `VOLT_SITE_URL` | overrides `site.url` |
+| `VOLT_SECRET` | key material (32+ bytes) for [signed and private cookies](data.md#signed-and-private-cookies); `App::secret` sets it in code. Without it `volt dev` uses a random key per process and production refuses to set such cookies |
 | `VOLT_ROOT` | project directory for the server binary |
 | `VOLT_OUT_DIR` | build directory, default `.volt` |
 | `VOLT_PUBLIC_*`, `NEXT_PUBLIC_*` | inlined into client code as `process.env.NAME` |
