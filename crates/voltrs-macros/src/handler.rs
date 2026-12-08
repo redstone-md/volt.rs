@@ -73,12 +73,71 @@ fn is_ctx(ty: &Type) -> bool {
 
 pub fn expand(kind: Kind, args: TokenStream, item: TokenStream) -> TokenStream {
     let result = parse2::<ItemFn>(item).and_then(Signature::parse).and_then(|sig| match kind {
-        Kind::Action => action(&args, sig),
+        Kind::Action => action(args, sig),
         Kind::Loader => loader(args, sig),
         Kind::Sitemap => sitemap(&args, sig),
         Kind::Api(method) => api(method, args, sig),
     });
     result.unwrap_or_else(syn::Error::into_compile_error)
+}
+
+/// Attribute arguments: an optional leading path literal, then `guard = path` entries.
+struct Args {
+    path: Option<LitStr>,
+    guards: Vec<syn::Path>,
+}
+
+impl syn::parse::Parse for Args {
+    fn parse(input: syn::parse::ParseStream) -> syn::Result<Self> {
+        let mut path = None;
+        let mut guards = Vec::new();
+        if input.peek(LitStr) {
+            path = Some(input.parse()?);
+            if !input.is_empty() {
+                input.parse::<syn::Token![,]>()?;
+            }
+        }
+        while !input.is_empty() {
+            let key: syn::Ident = input.parse()?;
+            if key != "guard" {
+                return Err(syn::Error::new(key.span(), "unknown argument, expected `guard = path`"));
+            }
+            input.parse::<syn::Token![=]>()?;
+            guards.push(input.parse()?);
+            if !input.is_empty() {
+                input.parse::<syn::Token![,]>()?;
+            }
+        }
+        Ok(Self { path, guards })
+    }
+}
+
+impl Args {
+    fn parse_for(args: TokenStream, what: &str, wants_path: bool) -> syn::Result<Self> {
+        let parsed: Self = parse2(args.clone()).map_err(|e| {
+            if wants_path {
+                syn::Error::new(e.span(), format!("{what} expects a path: #[{what}(\"/path\")] ({e})"))
+            } else {
+                e
+            }
+        })?;
+        match (&parsed.path, wants_path) {
+            (None, true) => {
+                Err(syn::Error::new(Span::call_site(), format!("{what} expects a path: #[{what}(\"/path\")]")))
+            }
+            (Some(path), false) => Err(syn::Error::new(path.span(), format!("#[{what}] takes no path"))),
+            (Some(path), true) if !path.value().starts_with('/') => {
+                Err(syn::Error::new(path.span(), "paths must start with `/`"))
+            }
+            _ => Ok(parsed),
+        }
+    }
+
+    /// Statements running each guard in order; the first failure ends the request with its error.
+    fn checks(&self) -> TokenStream {
+        let guards = &self.guards;
+        quote! { #( ::voltrs::__private::Output::into_result(#guards(&ctx).await)?; )* }
+    }
 }
 
 fn no_args(args: &TokenStream, what: &str) -> syn::Result<()> {
@@ -92,17 +151,8 @@ fn no_input(sig: &Signature, what: &str) -> syn::Result<()> {
     }
 }
 
-fn path_arg(args: TokenStream, what: &str) -> syn::Result<LitStr> {
-    let path: LitStr = parse2(args)
-        .map_err(|_| syn::Error::new(Span::call_site(), format!("{what} expects a path: #[{what}(\"/path\")]")))?;
-    if !path.value().starts_with('/') {
-        return Err(syn::Error::new(path.span(), "paths must start with `/`"));
-    }
-    Ok(path)
-}
-
-fn action(args: &TokenStream, sig: Signature) -> syn::Result<TokenStream> {
-    no_args(args, "#[action]")?;
+fn action(args: TokenStream, sig: Signature) -> syn::Result<TokenStream> {
+    let checks = Args::parse_for(args, "action", false)?.checks();
     let item = &sig.item;
     let name = &item.sig.ident;
     let wrapper = format_ident!("__voltrs_action_{}", name);
@@ -126,6 +176,7 @@ fn action(args: &TokenStream, sig: Signature) -> syn::Result<TokenStream> {
             payload: ::voltrs::__private::Payload,
         ) -> ::voltrs::__private::BoxFuture<::voltrs::Result<::voltrs::serde_json::Value>> {
             ::std::boxed::Box::pin(async move {
+                #checks
                 #decode
                 ::voltrs::__private::encode(#call)
             })
@@ -143,7 +194,9 @@ fn action(args: &TokenStream, sig: Signature) -> syn::Result<TokenStream> {
 }
 
 fn loader(args: TokenStream, sig: Signature) -> syn::Result<TokenStream> {
-    let route = path_arg(args, "loader")?;
+    let args = Args::parse_for(args, "loader", true)?;
+    let checks = args.checks();
+    let route = args.path.ok_or_else(|| syn::Error::new(Span::call_site(), "missing path"))?;
     no_input(&sig, "a loader")?;
     let item = &sig.item;
     let wrapper = format_ident!("__voltrs_loader_{}", item.sig.ident);
@@ -155,7 +208,10 @@ fn loader(args: TokenStream, sig: Signature) -> syn::Result<TokenStream> {
         #[doc(hidden)]
         #[allow(unused_variables)]
         fn #wrapper(ctx: ::voltrs::Ctx) -> ::voltrs::__private::BoxFuture<::voltrs::Result<::voltrs::serde_json::Value>> {
-            ::std::boxed::Box::pin(async move { ::voltrs::__private::encode(#call) })
+            ::std::boxed::Box::pin(async move {
+                #checks
+                ::voltrs::__private::encode(#call)
+            })
         }
 
         ::voltrs::__private::inventory::submit! {
@@ -192,7 +248,9 @@ fn sitemap(args: &TokenStream, sig: Signature) -> syn::Result<TokenStream> {
 }
 
 fn api(method: &str, args: TokenStream, sig: Signature) -> syn::Result<TokenStream> {
-    let path = path_arg(args, &method.to_lowercase())?;
+    let args = Args::parse_for(args, &method.to_lowercase(), true)?;
+    let guards = &args.guards;
+    let path = args.path.ok_or_else(|| syn::Error::new(Span::call_site(), "missing path"))?;
     no_input(&sig, "an API handler")?;
     let item = &sig.item;
     let wrapper = format_ident!("__voltrs_api_{}", item.sig.ident);
@@ -203,7 +261,14 @@ fn api(method: &str, args: TokenStream, sig: Signature) -> syn::Result<TokenStre
         #[doc(hidden)]
         #[allow(unused_variables)]
         fn #wrapper(ctx: ::voltrs::Ctx) -> ::voltrs::__private::BoxFuture<::voltrs::Response> {
-            ::std::boxed::Box::pin(async move { ::voltrs::__private::IntoResponse::into_response(#call) })
+            ::std::boxed::Box::pin(async move {
+                #(
+                    if let ::core::result::Result::Err(error) = ::voltrs::__private::Output::into_result(#guards(&ctx).await) {
+                        return ::voltrs::__private::IntoResponse::into_response(error);
+                    }
+                )*
+                ::voltrs::__private::IntoResponse::into_response(#call)
+            })
         }
 
         ::voltrs::__private::inventory::submit! {

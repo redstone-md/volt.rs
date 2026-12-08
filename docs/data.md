@@ -318,7 +318,7 @@ export function middleware(request: NextRequest) {
 export const config = { matcher: ["/dashboard/:path*", "/((?!api|login).*)"] };
 ```
 
-> **Middleware does not run for server actions.** Actions are posted to `/_volt/action/<name>`, which any client can call directly, so a middleware auth check never protects them (in Next.js too, actions must check auth themselves). Check the session inside every action, or in Rust middleware (`App::middleware`), which does run for them.
+> **Middleware does not run for server actions.** Actions are posted to `/_volt/action/<name>`, which any client can call directly, so a middleware auth check never protects them (in Next.js too, actions must check auth themselves). Protect them with a [guard](#guards) (`#[action(guard = signed_in)]`) or in Rust middleware (`App::middleware`), which does run for them.
 
 - `NextResponse.next()` continues; headers and cookies set on it are added to the final response, and `request.headers` replaces the headers that loaders, route handlers and API routes of that request see (`ctx.header("x-user")` in Rust).
 - `NextResponse.rewrite(url)` serves another path of the app under the requested URL, query included; a URL on another origin is proxied (subject to `fetch_allow`).
@@ -326,6 +326,43 @@ export const config = { matcher: ["/dashboard/:path*", "/((?!api|login).*)"] };
 - It runs for page and route handler requests, Rust API routes, `public/` files and SEO files. Client navigations apply it to the target path of `/_volt/data`: redirects become client-side navigations, rewrites load the rewritten route's data, and any other response makes the browser load the page as a document. Static assets, actions (see the warning above) and the image endpoint skip it.
 - Before middleware runs, the path is brought to one spelling: duplicate slashes collapse, `.` and `..` segments (also percent-encoded ones) resolve, and each segment is percent-decoded and re-encoded once. The matcher, `request.nextUrl`, Rust middleware and routing all see that path, so `/dash%62oard` or `/x/../dashboard` cannot reach `/dashboard` past a matcher written for it. A `/_volt/data` target must start with `/`.
 - `config.matcher` takes Next.js path patterns: `:name`, `:name*`, `:name+`, `:name?`, `:id(\\d+)` and `(a|b)` groups, as a string, an array, or `{ source, has, missing }` objects. `has` and `missing` take `{ type: "header" | "cookie" | "query", key, value? }` and `{ type: "host", value }` conditions: without `value` the header, cookie or query parameter must be present, otherwise `value` is a regular expression matching the whole value (or host name). The rule applies when every `has` condition holds and no `missing` one does. Like Next.js, the matcher must be written as literals; it is read at build time and matched in Rust, except patterns with lookarounds (`(?!...)`), which QuickJS evaluates. Without a matcher, middleware runs on every path. Patterns match the path without the base path and with the locale prefix.
+
+## Guards
+
+A guard is an async function that runs before a loader, action or API route and can refuse it. List it in the attribute; several guards run in order and the first error answers the request:
+
+```rust
+#[derive(Clone)]
+struct User { id: i64, admin: bool }
+
+async fn signed_in(ctx: &Ctx) -> Result<()> {
+    let user = ctx.state::<Db>().user_for(ctx.cookie("session")).await
+        .ok_or_else(|| Error::unauthorized("sign in first"))?;
+    ctx.insert_extension(user);
+    Ok(())
+}
+
+async fn admin(ctx: &Ctx) -> Result<()> {
+    if ctx.require_extension::<User>()?.admin { Ok(()) } else { Err(Error::forbidden("admins only")) }
+}
+
+#[action(guard = signed_in)]
+async fn rename(ctx: Ctx, input: Rename) -> Result<()> {
+    let user: User = ctx.require_extension()?;
+    // ...
+}
+
+#[loader("/admin", guard = signed_in, guard = admin)]
+async fn admin_page(ctx: Ctx) -> Result<Dashboard> { /* ... */ }
+
+#[delete("/api/posts/[id]", guard = signed_in)]
+async fn delete_post(ctx: Ctx) -> Result<StatusCode> { /* ... */ }
+```
+
+- An action's guards run before its input is decoded, so a refused call never reveals what the input should look like.
+- `ctx.insert_extension(value)` attaches a value (one per type) to the request; `ctx.extension::<T>()` reads it back as `Option<T>` and `ctx.require_extension::<T>()` as a `Result`, a missing value being a 500 (the guard that provides it did not run). Rust middleware can attach values the same way.
+- A guard returns `Result<()>` with any error type that converts into `Error`. Loaders get the error as a page error (`unauthorized` and `forbidden` render the error page, `redirect("/login")` redirects), API routes as their response.
+- `Ctx::from_request(http::Request<Bytes>, State)` builds a context outside the server, to test guards and handlers.
 
 ## Ctx
 
@@ -342,6 +379,7 @@ Every loader, action and handler can take `ctx: Ctx` as its first argument.
 | `ctx.json::<T>()` / `ctx.form::<T>()` / `ctx.body()` | request body (`form` reads multipart, files included, and any other content type as urlencoded) |
 | `ctx.multipart()` | `FormData`: `text("note")`, `file("photo")`, `files("attachments")`, `iter()`, `decode::<T>()` |
 | `ctx.state::<T>()` | shared state |
+| `ctx.insert_extension(v)` / `ctx.extension::<T>()` / `ctx.require_extension::<T>()` | per-request values, see [guards](#guards) |
 | `ctx.set_cookie(Cookie::new("session", id))` | adds `Set-Cookie` |
 | `ctx.set_header(name, value)` / `ctx.set_status(code)` | response headers and status |
 | `ctx.method()`, `ctx.path()`, `ctx.remote_addr()`, `ctx.elapsed()` | request info |

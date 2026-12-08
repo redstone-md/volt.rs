@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Guards: `#[action(guard = signed_in)]`, `#[loader("/admin", guard = signed_in, guard = admin)]` and `#[get("/api/x", guard = ...)]` run `async fn(&Ctx) -> Result<()>` checks in order before the handler (before an action's input is decoded); the first error answers the request.
+- Request extensions: `ctx.insert_extension(value)`, `ctx.extension::<T>()` and `ctx.require_extension::<T>()` pass values from guards and Rust middleware to handlers.
+- `Ctx::from_request(http::Request<Bytes>, State)` builds a context outside the server for tests; `State` is public with `State::insert`.
+
 ## 0.0.3
 
 - `volt build` and `volt dev` on Windows no longer fail with "Bundling CSS is no longer supported": the project root is resolved without the `\\?\` verbatim prefix, so stylesheet imports are recognised again.

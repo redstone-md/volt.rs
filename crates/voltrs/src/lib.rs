@@ -56,7 +56,7 @@ pub mod types;
 
 pub use app::{App, Prerendered, StaticRenderer};
 pub use cache::{revalidate_path, revalidate_prefix};
-pub use context::Ctx;
+pub use context::{Ctx, State};
 pub use error::{Error, ErrorKind, FieldErrors, Result, not_found, redirect};
 pub use file::File;
 pub use form::{FormData, FormValue};

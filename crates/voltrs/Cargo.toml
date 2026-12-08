@@ -18,6 +18,7 @@ default = ["images"]
 images = ["dep:image", "dep:base64", "dep:hyper-rustls", "dep:tower-service", "hyper-util/client-legacy", "hyper-util/http1", "hyper-util/http2"]
 
 [dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros"] }
 serde.workspace = true
 
 [dependencies]

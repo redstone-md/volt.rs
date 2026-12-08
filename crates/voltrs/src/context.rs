@@ -23,7 +23,8 @@ pub struct State {
 }
 
 impl State {
-    pub(crate) fn insert<T: Send + Sync + 'static>(&mut self, value: T) {
+    /// Registers a value; [`crate::App::state`] does this for the running server.
+    pub fn insert<T: Send + Sync + 'static>(&mut self, value: T) {
         self.values.insert(TypeId::of::<T>(), Box::new(value));
     }
 
@@ -92,6 +93,7 @@ pub struct Ctx {
     config: Arc<Config>,
     cache: Arc<PageCache>,
     response: Arc<Mutex<ResponseParts>>,
+    extensions: Arc<Mutex<HashMap<TypeId, Box<dyn Any + Send + Sync>>>>,
 }
 
 impl Ctx {
@@ -104,7 +106,34 @@ impl Ctx {
             config,
             cache,
             response: Arc::default(),
+            extensions: Arc::default(),
         }
+    }
+
+    /// A context for one request outside the server, to call actions, loaders and guards from tests.
+    /// It uses the default configuration and the given state.
+    pub fn from_request(request: http::Request<Bytes>, state: State) -> Self {
+        let (parts, body) = request.into_parts();
+        let request = RequestParts {
+            method: parts.method,
+            uri: parts.uri,
+            headers: parts.headers,
+            body,
+            remote: None,
+            started: Instant::now(),
+        };
+        let config = Config::default();
+        let cache = PageCache::shared(0, config.i18n.clone());
+        Self::new(request, Arc::new(state), Arc::new(config), cache)
+    }
+
+    /// Response headers (cookies included) and status set so far, for tests.
+    pub fn response_headers(&self) -> Vec<(String, String)> {
+        self.lock_response()
+            .headers
+            .iter()
+            .map(|(name, value)| (name.to_string(), value.to_str().unwrap_or_default().to_owned()))
+            .collect()
     }
 
     pub(crate) fn with_params(&self, params: Params) -> Self {
@@ -260,6 +289,28 @@ impl Ctx {
 
     pub fn try_state<T: Send + Sync + 'static>(&self) -> Option<&T> {
         self.state.get()
+    }
+
+    /// Attaches a value to this request, for a guard or middleware to hand what it found (the signed-in
+    /// user, say) to the handler. One value per type; a second insert replaces the first.
+    pub fn insert_extension<T: Clone + Send + Sync + 'static>(&self, value: T) {
+        self.lock_extensions().insert(TypeId::of::<T>(), Box::new(value));
+    }
+
+    /// A value attached with [`Ctx::insert_extension`] earlier in this request.
+    pub fn extension<T: Clone + Send + Sync + 'static>(&self) -> Option<T> {
+        self.lock_extensions().get(&TypeId::of::<T>()).and_then(|v| v.downcast_ref::<T>()).cloned()
+    }
+
+    /// Like [`Ctx::extension`], but a missing value is an internal error: the guard that provides it
+    /// did not run, which is a bug in the app rather than a bad request.
+    pub fn require_extension<T: Clone + Send + Sync + 'static>(&self) -> Result<T> {
+        self.extension()
+            .ok_or_else(|| Error::internal(format!("request extension `{}` is missing", std::any::type_name::<T>())))
+    }
+
+    fn lock_extensions(&self) -> MutexGuard<'_, HashMap<TypeId, Box<dyn Any + Send + Sync>>> {
+        self.extensions.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     pub fn set_cookie(&self, cookie: Cookie) {
