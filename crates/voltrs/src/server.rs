@@ -299,7 +299,7 @@ pub(crate) struct Server {
 }
 
 impl Server {
-    pub fn new(config: Config, state: State, middleware: Vec<Middleware>) -> Result<Arc<Self>> {
+    pub fn new(config: Config, state: Arc<State>, middleware: Vec<Middleware>) -> Result<Arc<Self>> {
         let dev = crate::config::is_dev();
         let bots = config.server.bot_pattern().map_err(|e| Error::internal(e.0))?;
         let out_dir = config.out_dir();
@@ -343,7 +343,7 @@ impl Server {
             failure: RwLock::new(build.manifest.error.clone().filter(|_| dev)),
             bots,
             config: Arc::new(config),
-            state: Arc::new(state),
+            state,
             middleware,
             build: RwLock::new(Arc::new(build)),
             engine,
@@ -1820,7 +1820,11 @@ fn sse(stream: EventStream) -> HyperResponse {
     out
 }
 
-pub(crate) async fn serve(server: Arc<Server>, listener: tokio::net::TcpListener) -> std::io::Result<()> {
+pub(crate) async fn serve(
+    server: Arc<Server>,
+    listener: tokio::net::TcpListener,
+    tasks: Arc<crate::tasks::Tasks>,
+) -> std::io::Result<()> {
     use hyper_util::rt::{TokioExecutor, TokioIo};
     use hyper_util::server::conn::auto::Builder;
     use hyper_util::server::graceful::GracefulShutdown;
@@ -1848,9 +1852,11 @@ pub(crate) async fn serve(server: Arc<Server>, listener: tokio::net::TcpListener
             _ = &mut shutdown => break,
         }
     }
-    tokio::select! {
-        _ = graceful.shutdown() => {}
-        _ = tokio::time::sleep(Duration::from_secs(10)) => {}
+    // Background tasks hear the stop now and finish alongside the open connections.
+    tasks.stop();
+    let drained = async { tokio::join!(graceful.shutdown(), tasks.drained()) };
+    if tokio::time::timeout(crate::tasks::DRAIN_TIMEOUT, drained).await.is_err() {
+        log::warn("shutdown timed out waiting for open requests or background tasks");
     }
     Ok(())
 }

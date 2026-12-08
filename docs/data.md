@@ -418,6 +418,41 @@ fn main() {
 
 Middleware runs before routing for every request; returning `Some(response)` answers immediately. [TypeScript middleware](#typescript-middleware) runs after it.
 
+## Start-up, background tasks and shutdown
+
+```rust
+fn main() {
+    App::new()
+        .state(Db::from_env())
+        .on_start(|app: AppHandle| async move {
+            app.state::<Db>().migrate().await?; // an error stops the start
+            Ok(())
+        })
+        .task(|app: AppHandle| async move {
+            let mut tick = tokio::time::interval(Duration::from_secs(60));
+            loop {
+                tokio::select! {
+                    _ = app.stopping() => break,
+                    _ = tick.tick() => send_due_reminders(app.state::<Db>()).await,
+                }
+            }
+        })
+        .on_stop(|app: AppHandle| async move { app.state::<Db>().close().await })
+        .run();
+}
+
+#[action]
+async fn invite(ctx: Ctx, input: Invite) -> Result<()> {
+    let mailer = ctx.state::<Mailer>().clone();
+    ctx.spawn(async move { mailer.send(input.email).await; }); // answers now, mails in the background
+    Ok(())
+}
+```
+
+- `on_start` hooks run in order before the server binds its port; `task`s start once it listens. On SIGINT or SIGTERM the server stops accepting connections, `AppHandle::stopping()` resolves, and the server waits up to 10 seconds for open requests, tasks and everything started with `ctx.spawn` or `AppHandle::spawn`, then runs the `on_stop` hooks.
+- `AppHandle` gives `state::<T>()`, `spawn(future)`, `stopping()` and `is_stopping()`.
+- These run in the server (`volt dev`, `volt start`), not while `volt build` prerenders pages.
+
 ## Errors
 
 | Rust | HTTP |

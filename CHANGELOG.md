@@ -5,6 +5,7 @@
 - Guards: `#[action(guard = signed_in)]`, `#[loader("/admin", guard = signed_in, guard = admin)]` and `#[get("/api/x", guard = ...)]` run `async fn(&Ctx) -> Result<()>` checks in order before the handler (before an action's input is decoded); the first error answers the request.
 - Request extensions: `ctx.insert_extension(value)`, `ctx.extension::<T>()` and `ctx.require_extension::<T>()` pass values from guards and Rust middleware to handlers.
 - Signed and private cookies: `ctx.set_signed_cookie` / `ctx.signed_cookie` (HMAC-SHA256) and `ctx.set_private_cookie` / `ctx.private_cookie` (ChaCha20-Poly1305), keyed by `VOLT_SECRET` or `App::secret`, bound to the cookie name and its `Max-Age`. `Cookie::name()` and `Cookie::value()` are public.
+- Lifecycle: `App::on_start` hooks run before the port is bound (an error stops the start), `App::task` starts background tasks once the server listens, and `App::on_stop` hooks run after shutdown. `ctx.spawn` and `AppHandle::spawn` run futures past the response; on SIGINT/SIGTERM `AppHandle::stopping()` resolves and the server waits up to 10 seconds for open requests and every tracked task.
 - `Ctx::from_request(http::Request<Bytes>, State)` builds a context outside the server for tests; `State` is public with `State::insert`.
 
 ## 0.0.3

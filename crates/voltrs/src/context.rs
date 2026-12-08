@@ -291,6 +291,17 @@ impl Ctx {
         self.state.get()
     }
 
+    /// Runs a future in the background, past the response. In the server, shutdown waits for it (up to
+    /// 10 seconds), so work such as sending an e-mail is not cut off by a deploy.
+    pub fn spawn<F: std::future::Future<Output = ()> + Send + 'static>(&self, future: F) {
+        match self.try_state::<Arc<crate::tasks::Tasks>>() {
+            Some(tasks) => tasks.spawn(future),
+            None => {
+                tokio::spawn(future);
+            }
+        }
+    }
+
     /// Attaches a value to this request, for a guard or middleware to hand what it found (the signed-in
     /// user, say) to the handler. One value per type; a second insert replaces the first.
     pub fn insert_extension<T: Clone + Send + Sync + 'static>(&self, value: T) {

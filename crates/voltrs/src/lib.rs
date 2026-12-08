@@ -41,6 +41,7 @@ mod response;
 mod server;
 mod slots;
 mod stream;
+mod tasks;
 
 pub mod assets;
 pub mod config;
@@ -65,6 +66,7 @@ pub use form::{FormData, FormValue};
 pub use images::{BlurPlaceholder, blur_placeholder};
 pub use response::{Cookie, Html, IntoResponse, Json, Response, SameSite};
 pub use seo::{ChangeFrequency, SitemapEntry};
+pub use tasks::AppHandle;
 pub use types::Type;
 pub use voltrs_macros::{Type, action, delete, get, loader, model, patch, post, put, sitemap};
 
@@ -75,9 +77,9 @@ pub use serde_json;
 /// Everything a typical `server/main.rs` needs: `use voltrs::prelude::*;`.
 pub mod prelude {
     pub use crate::{
-        App, ChangeFrequency, Cookie, Ctx, Error, File, FormData, Html, IntoResponse, Json, Response, Result, SameSite,
-        SitemapEntry, StatusCode, Type, action, delete, get, loader, model, not_found, patch, post, put, redirect,
-        revalidate_path, revalidate_prefix, sitemap,
+        App, AppHandle, ChangeFrequency, Cookie, Ctx, Error, File, FormData, Html, IntoResponse, Json, Response,
+        Result, SameSite, SitemapEntry, StatusCode, Type, action, delete, get, loader, model, not_found, patch, post,
+        put, redirect, revalidate_path, revalidate_prefix, sitemap,
     };
     pub use serde_json::{Value, json};
 }
