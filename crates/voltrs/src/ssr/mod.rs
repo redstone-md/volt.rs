@@ -21,6 +21,52 @@ use crate::error::{Error, Result};
 pub use fetch::{FetchOptions, FetchRequest, FetchResponse, Fetcher};
 
 const POLYFILLS: &str = include_str!("polyfills.js");
+/// Intl for QuickJS, which has none; see `scripts/intl-data.mjs` for its data.
+const INTL: &str = include_str!("intl.js");
+const INTL_DATA: &str = include_str!("intl-data.json");
+
+/// The Intl data split once per process: the shared part and one JSON document per locale.
+struct IntlData {
+    meta: String,
+    locales: std::collections::HashMap<String, String>,
+}
+
+fn intl_data() -> &'static IntlData {
+    static DATA: std::sync::OnceLock<IntlData> = std::sync::OnceLock::new();
+    DATA.get_or_init(|| {
+        let mut value: serde_json::Value = serde_json::from_str(INTL_DATA).expect("intl-data.json is valid JSON");
+        let locales = value
+            .as_object_mut()
+            .and_then(|o| o.remove("locales"))
+            .and_then(|l| match l {
+                serde_json::Value::Object(map) => Some(map),
+                _ => None,
+            })
+            .unwrap_or_default();
+        if let Some(object) = value.as_object_mut() {
+            object.insert("locales".into(), locales.keys().cloned().collect::<Vec<_>>().into());
+        }
+        IntlData {
+            meta: value.to_string(),
+            locales: locales.into_iter().map(|(tag, data)| (tag, data.to_string())).collect(),
+        }
+    })
+}
+
+/// The IANA name of the zone `Date` uses for local time: `TZ`, else the `/etc/localtime` link, else UTC.
+fn local_time_zone() -> String {
+    if let Some(zone) = std::env::var("TZ").ok().map(|z| z.trim_start_matches(':').to_owned()).filter(|z| !z.is_empty())
+    {
+        return zone;
+    }
+    std::fs::read_link("/etc/localtime")
+        .ok()
+        .and_then(|target| {
+            let target = target.to_string_lossy().into_owned();
+            target.split_once("zoneinfo/").map(|(_, zone)| zone.to_owned())
+        })
+        .unwrap_or_else(|| "UTC".to_owned())
+}
 const RENDER_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long an aborted render may take to flush its client-rendered boundaries before it is failed.
 const ABORT_GRACE: Duration = Duration::from_secs(2);
@@ -329,6 +375,7 @@ impl Worker {
         context.with(|ctx| -> Result<(), String> {
             install_host(&ctx, env, client).map_err(|e| describe(&ctx, e))?;
             ctx.eval::<(), _>(POLYFILLS).map_err(|e| describe(&ctx, e))?;
+            ctx.eval::<(), _>(INTL).map_err(|e| describe(&ctx, e))?;
             eval_file(&ctx, &code, bundle).map_err(|e| describe(&ctx, e))
         })?;
         Ok(Self { _runtime: runtime, context, generation, deadline, fetched, fetching })
@@ -605,6 +652,15 @@ fn install_host<'js>(ctx: &Ctx<'js>, env: &str, client: FetchClient) -> rquickjs
         .map(|d| d.as_secs_f64() * 1000.0)
         .unwrap_or_default();
     host.set("now", Function::new(ctx.clone(), move || base + epoch.elapsed().as_secs_f64() * 1000.0)?)?;
+    host.set("intlMeta", Function::new(ctx.clone(), || intl_data().meta.clone())?)?;
+    host.set(
+        "intl",
+        Function::new(ctx.clone(), |tag: String| {
+            intl_data().locales.get(&tag).cloned().unwrap_or_else(|| "null".into())
+        })?,
+    )?;
+    let zone = local_time_zone();
+    host.set("timeZone", Function::new(ctx.clone(), move || zone.clone())?)?;
     ctx.globals().set("__volt_host", host)
 }
 
@@ -683,6 +739,22 @@ globalThis.__VOLT__ = {
     out.push(urlencoded.get("a"), Response.redirect("https://a.test/x", 307).headers.get("location"));
     return out.join(" ");
   },
+  intl() {
+    const day = Date.UTC(2026, 11, 8, 14, 5, 9);
+    return [
+      new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "CZK" }).format(1234567.5),
+      (1234.5).toLocaleString("de-DE"),
+      new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 }).format(0.1234),
+      new Intl.DateTimeFormat("cs-CZ", { dateStyle: "full", timeZone: "UTC" }).format(day),
+      new Date(day).toLocaleString("en-US", { timeZone: "UTC" }),
+      new Intl.DateTimeFormat("pl", { month: "long", year: "numeric", timeZone: "UTC" }).format(day),
+      new Intl.PluralRules("cs").select(3),
+      new Intl.RelativeTimeFormat("sk", { numeric: "auto" }).format(-1, "day"),
+      new Intl.ListFormat("de").format(["A", "B", "C"]),
+      ["b", "Á", "a"].sort(new Intl.Collator("cs").compare).join(""),
+      new Intl.DateTimeFormat("xx-YY").resolvedOptions().locale,
+    ].join("|");
+  },
   chunked() {
     const decoder = new TextDecoder();
     const bytes = new TextEncoder().encode("aé😀");
@@ -744,6 +816,25 @@ globalThis.__VOLT__ = {
             "https://a.test/p/c/d?x=1&y=2+3#h a.test https://a.test 1, 2 a=1|b=2 201 application/json {\"ok\":true} \
              volt f.bin 1,2,3 b c https://a.test/x"
         );
+    }
+
+    #[tokio::test]
+    async fn intl_matches_icu() {
+        let out = engine("intl").call("intl", String::new()).await.unwrap();
+        let expected = [
+            "1\u{a0}234\u{a0}567,50\u{a0}Kč",
+            "1.234,5",
+            "12.3%",
+            "úterý 8. prosince 2026",
+            "12/8/2026, 2:05:09 PM",
+            "grudzień 2026",
+            "few",
+            "včera",
+            "A, B und C",
+            "aÁb",
+            "en-US",
+        ];
+        assert_eq!(out.split('|').collect::<Vec<_>>(), expected);
     }
 
     #[tokio::test]
