@@ -450,6 +450,7 @@ async fn invite(ctx: Ctx, input: Invite) -> Result<()> {
 ```
 
 - `on_start` hooks run in order before the server binds its port; `task`s start once it listens. On SIGINT or SIGTERM the server stops accepting connections, `AppHandle::stopping()` resolves, and the server waits up to 10 seconds for open requests, tasks and everything started with `ctx.spawn` or `AppHandle::spawn`, then runs the `on_stop` hooks.
+- `ctx.spawn` and `AppHandle::spawn` return a `JoinHandle`: await it (with `tokio::time::timeout`, say) to use the result, or drop it to let the work finish in the background.
 - `AppHandle` gives `state::<T>()`, `spawn(future)`, `stopping()` and `is_stopping()`.
 - These run in the server (`volt dev`, `volt start`), not while `volt build` prerenders pages.
 

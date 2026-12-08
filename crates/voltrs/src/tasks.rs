@@ -36,13 +36,17 @@ impl Tasks {
         Arc::new(Self { running: AtomicUsize::new(0), idle: Notify::new(), stop: watch::channel(false).0 })
     }
 
-    pub fn spawn<F: Future<Output = ()> + Send + 'static>(self: &Arc<Self>, future: F) {
+    pub fn spawn<F>(self: &Arc<Self>, future: F) -> tokio::task::JoinHandle<F::Output>
+    where
+        F: Future + Send + 'static,
+        F::Output: Send + 'static,
+    {
         self.running.fetch_add(1, Ordering::AcqRel);
         let running = Running(self.clone());
         tokio::spawn(async move {
             let _running = running;
-            future.await;
-        });
+            future.await
+        })
     }
 
     pub fn stop(&self) {
@@ -94,8 +98,12 @@ impl AppHandle {
     }
 
     /// Runs a future in the background; shutdown waits for it (up to 10 seconds).
-    pub fn spawn<F: Future<Output = ()> + Send + 'static>(&self, future: F) {
-        self.tasks.spawn(future);
+    pub fn spawn<F>(&self, future: F) -> tokio::task::JoinHandle<F::Output>
+    where
+        F: Future + Send + 'static,
+        F::Output: Send + 'static,
+    {
+        self.tasks.spawn(future)
     }
 
     /// Resolves when the server starts shutting down: long-running tasks select on it to finish their
@@ -130,17 +138,19 @@ mod tests {
         let (done, mut finished) = tokio::sync::mpsc::unbounded_channel();
         for _ in 0..3 {
             let (app, done) = (app.clone(), done.clone());
-            app.clone().spawn(async move {
+            drop(app.clone().spawn(async move {
                 app.stopping().await;
                 tokio::time::sleep(Duration::from_millis(20)).await;
                 done.send(()).unwrap();
-            });
+            }));
         }
-        app.spawn(async { panic!("a failing task still counts as finished") });
+        let failed = app.spawn(async { panic!("a failing task still counts as finished") });
         assert!(tokio::time::timeout(Duration::from_millis(50), tasks.drained()).await.is_err());
         tasks.stop();
         assert!(app.is_stopping());
         tokio::time::timeout(Duration::from_secs(2), tasks.drained()).await.unwrap();
+        assert!(failed.await.unwrap_err().is_panic());
+        assert_eq!(app.spawn(async { 7 }).await.unwrap(), 7);
         drop(done);
         let mut count = 0;
         while finished.recv().await.is_some() {

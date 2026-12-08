@@ -292,13 +292,16 @@ impl Ctx {
     }
 
     /// Runs a future in the background, past the response. In the server, shutdown waits for it (up to
-    /// 10 seconds), so work such as sending an e-mail is not cut off by a deploy.
-    pub fn spawn<F: std::future::Future<Output = ()> + Send + 'static>(&self, future: F) {
+    /// 10 seconds), so work such as sending an e-mail is not cut off by a deploy. Await the handle to
+    /// wait for its result, or drop it to let the work finish on its own.
+    pub fn spawn<F>(&self, future: F) -> tokio::task::JoinHandle<F::Output>
+    where
+        F: std::future::Future + Send + 'static,
+        F::Output: Send + 'static,
+    {
         match self.try_state::<Arc<crate::tasks::Tasks>>() {
             Some(tasks) => tasks.spawn(future),
-            None => {
-                tokio::spawn(future);
-            }
+            None => tokio::spawn(future),
         }
     }
 
