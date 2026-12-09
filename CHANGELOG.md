@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.4
 
 - Guards: `#[action(guard = signed_in)]`, `#[loader("/admin", guard = signed_in, guard = admin)]` and `#[get("/api/x", guard = ...)]` run `async fn(&Ctx) -> Result<()>` checks in order before the handler (before an action's input is decoded); the first error answers the request.
 - Request extensions: `ctx.insert_extension(value)`, `ctx.extension::<T>()` and `ctx.require_extension::<T>()` pass values from guards and Rust middleware to handlers.
