@@ -11,7 +11,9 @@ language = "en"
 [server]
 host = "0.0.0.0"
 port = 3000
-workers = 0                       # QuickJS render workers, 0 = number of CPUs
+workers = 0                       # most QuickJS render workers, 0 = number of CPUs up to 4
+min_workers = 1                   # workers kept running when idle; more start when requests queue up
+worker_idle_secs = 30             # an extra worker exits after this long without a request
 memory_limit_mb = 256             # heap limit per render worker
 compress = true                   # gzip dynamic responses
 page_cache_mb = 50                # memory for pages cached on demand (LRU); build-time pages are not counted

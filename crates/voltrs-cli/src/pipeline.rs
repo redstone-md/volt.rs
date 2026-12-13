@@ -213,7 +213,7 @@ impl<'a> Pipeline<'a> {
     ) -> Result<Vec<String>> {
         let engine = Engine::start(EngineOptions {
             bundle: self.project.out_dir.join(&manifest.server),
-            workers: 1,
+            size: voltrs::ssr::PoolSize::fixed(1),
             memory_limit: self.project.config.server.memory_limit_mb * 1024 * 1024,
             dev: false,
             fetch: voltrs::ssr::FetchOptions::from_config(&self.project.config.server),

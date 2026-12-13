@@ -306,7 +306,7 @@ impl Server {
         let build = Build::load(&out_dir)?;
         let engine = Engine::start(EngineOptions {
             bundle: out_dir.join(&build.manifest.server),
-            workers: config.workers(),
+            size: config.pool_size(),
             memory_limit: config.server.memory_limit_mb * 1024 * 1024,
             dev,
             fetch: crate::ssr::FetchOptions::from_config(&config.server),

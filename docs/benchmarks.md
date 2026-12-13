@@ -39,5 +39,5 @@ oha -z 10s -c 64 --no-tui http://localhost:3100/about
 ## Notes
 
 - A single `next start` process uses one core for rendering; Node.js clustering would raise its throughput, at a proportional memory cost.
-- The volt render pool size is `server.workers`. Each worker is an isolated QuickJS heap; memory grows roughly linearly with workers.
+- The volt render pool grows from `server.min_workers` (1) to `server.workers` (the CPU count, at most 4) while requests queue up, and shrinks again when idle. Each worker is an isolated QuickJS heap of about 10 MB under load, so memory grows roughly linearly with workers.
 - Static pages in volt are served from memory with precomputed headers, which is why they approach raw HTTP server speed.

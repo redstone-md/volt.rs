@@ -4821,6 +4821,7 @@ dependencies = [
  "hyper-util",
  "image",
  "inventory",
+ "libc",
  "memchr",
  "percent-encoding",
  "regex",

@@ -30,7 +30,7 @@ Same app (shadcn/ui + Tailwind todo list with server actions), same machine (4 v
 | Production build | **1.1 s** | 5.9 s |
 | Runtime to deploy | one 4 MB binary + assets | Node.js + `node_modules` |
 
-`next start` runs as a single Node.js process with default settings; volt renders on a pool of QuickJS workers, one per core. Benchmarks are in [`docs/benchmarks.md`](https://github.com/redstone-md/volt.rs/blob/main/docs/benchmarks.md) with the exact setup so you can reproduce them.
+`next start` runs as a single Node.js process with default settings; volt renders on an elastic pool of QuickJS workers: one when idle, up to one per core (at most 4 by default) under load. Benchmarks are in [`docs/benchmarks.md`](https://github.com/redstone-md/volt.rs/blob/main/docs/benchmarks.md) with the exact setup so you can reproduce them.
 
 ## What it looks like
 
