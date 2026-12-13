@@ -25,6 +25,32 @@ Numbers in the README come from the setup below. They compare frameworks, not ha
 | Production build | 1.1 s | 5.9 s | |
 | Deploy size | 4.1 MB binary + 4.2 MB `.volt` | 33 MB `.next` + 571 MB `node_modules` | |
 
+## Results (unreleased, memory work)
+
+Measured on a machine of the same spec with the `default` template, after the SSR leak fix, the elastic worker pool and bytecode loading. Release build (fat LTO), load generator on the same machine. Versions 0.0.2 to 0.0.4 leaked about 20 KB per streamed render, so their memory under sustained load grew until renders failed; they are not listed.
+
+| Metric | volt.rs (unreleased) |
+| --- | ---: |
+| `/` dynamic SSR, req/s (`-c 64`) | 1,725 |
+| `/` p50 / p99 latency | 37 ms / 44 ms |
+| `/about` static, req/s | 36,658 |
+| RSS idle | 16 MB |
+| RSS after 10 s at `-c 64` | 39 MB |
+| Peak RSS over 20 s at `-c 256` | 51 MB |
+| RSS 35 s after the load stops | 29 MB |
+| Start to first response | 70 ms |
+| Server binary | 11.9 MB |
+
+### Constrained environments
+
+The same binary inside a cgroup that limits memory and CPU (cgroup v1 here; `systemd-run` below does the same on v2). `available_parallelism` follows the CPU quota, so the pool stays at one worker. No request failed and the memory limit was never hit.
+
+| Memory limit | CPU quota | Connections | `/` req/s | `/` p99 | `/about` req/s | Peak memory (cgroup) | Start |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 MB | 1 CPU | 64 | 491 | 151 ms | 16,815 | 17 MB | 90 ms |
+| 32 MB | 25 % | 32 | 114 | 380 ms | 3,875 | 13 MB | 225 ms |
+| 24 MB | 10 % | 16 | 44 | 496 ms | 1,580 | 13 MB | 501 ms |
+
 ## Reproduce
 
 ```bash
@@ -34,6 +60,9 @@ cd bench-app && npx volt build
 PORT=3100 ./target/release/bench-app &
 oha -z 10s -c 64 --no-tui http://localhost:3100/
 oha -z 10s -c 64 --no-tui http://localhost:3100/about
+
+# a constrained run: 24 MB of memory, 10 % of one CPU
+systemd-run --user --scope -p MemoryMax=24M -p CPUQuota=10% env PORT=3100 ./target/release/bench-app
 ```
 
 ## Notes
