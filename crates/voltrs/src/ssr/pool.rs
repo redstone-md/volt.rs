@@ -87,10 +87,7 @@ impl Pool {
         if self.starting.swap(true, Ordering::SeqCst) {
             return;
         }
-        let claimed = self
-            .live
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |live| (live < self.size.max).then_some(live + 1));
-        if claimed.is_err() {
+        if !update(&self.live, |live| (live < self.size.max).then_some(live + 1)) {
             self.starting.store(false, Ordering::SeqCst);
             return;
         }
@@ -109,9 +106,7 @@ impl Pool {
 
     /// Whether a worker that waited `idle` without a job may exit: only while more than `min` run.
     pub(super) fn retire(&self) -> bool {
-        self.live
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |live| (live > self.size.min).then_some(live - 1))
-            .is_ok()
+        update(&self.live, |live| (live > self.size.min).then_some(live - 1))
     }
 
     /// Accounts for a worker that stopped for another reason (its bundle failed, the queue closed).
@@ -133,6 +128,18 @@ impl Pool {
             .map(|_| ())
             .map_err(|e| Error::internal(format!("cannot spawn SSR worker: {e}")))
     }
+}
+
+/// Applies `change` to `counter` atomically; returns `false`, leaving it as it is, when `change` declines.
+fn update(counter: &AtomicUsize, change: impl Fn(usize) -> Option<usize>) -> bool {
+    let mut current = counter.load(Ordering::SeqCst);
+    while let Some(next) = change(current) {
+        match counter.compare_exchange_weak(current, next, Ordering::SeqCst, Ordering::SeqCst) {
+            Ok(_) => return true,
+            Err(actual) => current = actual,
+        }
+    }
+    false
 }
 
 /// Hands the pages freed by an exited worker's heap back to the system, which glibc does not do on its own
