@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- SSR workers no longer leak memory on every streamed render. React schedules its last flush as a timer after the render promise resolves; workers left that timer queued, so each request kept its render tree alive until the heap reached `memory_limit_mb` and every render failed with a 500. Workers now run due timers once their renders settle. Under `oha -c 64` for 10 s on 4 CPUs, RSS after load drops from 470 MB to 59 MB.
+
 ## 0.0.4
 
 - Guards: `#[action(guard = signed_in)]`, `#[loader("/admin", guard = signed_in, guard = admin)]` and `#[get("/api/x", guard = ...)]` run `async fn(&Ctx) -> Result<()>` checks in order before the handler (before an action's input is decoded); the first error answers the request.

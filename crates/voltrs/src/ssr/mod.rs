@@ -74,6 +74,8 @@ const GC_THRESHOLD: usize = 8 * 1024 * 1024;
 /// Renders one worker interleaves while they wait on timers. It is kept small because all their work
 /// after the timers runs on this one thread: further jobs stay in the shared queue for idler workers.
 const MAX_ACTIVE: usize = 8;
+/// Due timers a worker runs after its renders settle, so a timer that keeps rescheduling itself cannot hold it.
+const MAX_IDLE_TIMERS: usize = 1024;
 
 struct Job {
     method: &'static str,
@@ -488,7 +490,22 @@ impl Worker {
                     Wake::Idle => {}
                 }
             }
+            self.run_due_timers(&ctx, &tick);
         });
+    }
+
+    /// Runs the timers already due once every render has settled. React schedules its last flush as a task
+    /// after the render promise resolves; left queued, each one keeps its whole request alive, and the heap
+    /// grows by one render tree per request until it hits the memory limit.
+    fn run_due_timers<'js>(&self, ctx: &Ctx<'js>, tick: &Function<'js>) {
+        for _ in 0..MAX_IDLE_TIMERS {
+            self.guarded(|| while ctx.execute_pending_job() {});
+            match self.guarded(|| tick.call::<_, i32>(())) {
+                Ok(0) => {}
+                Ok(_) => return,
+                Err(error) => crate::log::js("error", &describe(ctx, error)),
+            }
+        }
     }
 
     /// Calls the job's function; a non-promise result or a synchronous error finishes it at once.
@@ -715,6 +732,11 @@ globalThis.__VOLT__ = {
     });
   },
   stuck: () => new Promise(() => {}),
+  async settleThenSchedule() {
+    setTimeout(() => (globalThis.flushed = (globalThis.flushed ?? 0) + 1));
+    return "settled";
+  },
+  flushed: () => String(globalThis.flushed ?? 0),
   async fetched(url) {
     const response = await fetch(url, { method: "POST", body: "ping", headers: { "x-a": "1" } });
     return `${response.status} ${response.headers.get("x-b")} ${await response.text()}`;
@@ -853,6 +875,15 @@ globalThis.__VOLT__ = {
         let elapsed = started.elapsed();
         assert!(elapsed >= Duration::from_millis(200), "timers fired early: {elapsed:?}");
         assert!(elapsed < Duration::from_millis(800), "the worker ran the renders one by one: {elapsed:?}");
+    }
+
+    #[tokio::test]
+    async fn runs_timers_scheduled_after_a_render_settles() {
+        let engine = engine("after");
+        for _ in 0..3 {
+            assert_eq!(engine.call("settleThenSchedule", String::new()).await.unwrap(), "settled");
+        }
+        assert_eq!(engine.call("flushed", String::new()).await.unwrap(), "3");
     }
 
     #[tokio::test]
