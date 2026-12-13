@@ -23,7 +23,7 @@ import {
   stripBase,
   withBase,
 } from "./config.js";
-import { isNotFound, readRedirect } from "./errors.js";
+import { ACCESS_FIELDS, accessStatus, isNotFound, readRedirect } from "./errors.js";
 import { routerEvents } from "./events.js";
 import { LocaleAlternates, Metadata, resolveMetadata } from "./metadata.js";
 import { ERROR_ROUTE, NOT_FOUND_ROUTE, pagesRouter, toProps } from "./pages.js";
@@ -178,20 +178,27 @@ class ErrorBoundary extends Boundary {
   render() {
     const { error } = this.state;
     if (!error) return this.props.children;
-    if (isNotFound(error) || readRedirect(error)) throw error;
+    if (accessStatus(error) !== null || readRedirect(error)) throw error;
     return h(this.props.fallback, { error, reset: () => this.setState({ error: null }) });
   }
 }
 
-class NotFoundBoundary extends Boundary {
+/** Renders a segment's `not-found`, `forbidden` or `unauthorized` file for the matching status. */
+class AccessBoundary extends Boundary {
   render() {
     const { error } = this.state;
-    // `forced`: the server already resolved a `notFound()` to this boundary.
+    // `forced`: the server already resolved the error to this boundary.
     if (this.props.forced) return h(this.props.fallback);
     if (!error) return this.props.children;
-    if (!isNotFound(error)) throw error;
+    if (accessStatus(error) !== this.props.status) throw error;
     return h(this.props.fallback);
   }
+}
+
+/** The segment whose access fallback the server rendered: `{ status, index }`, else `null`. */
+function accessOf(state) {
+  if (state.access) return state.access;
+  return state.notFound == null ? null : { status: 404, index: state.notFound };
 }
 
 class RootBoundary extends Component {
@@ -223,7 +230,7 @@ class GlobalErrorBoundary extends Boundary {
   render() {
     const { error } = this.state;
     if (!error) return this.props.children;
-    if (isNotFound(error) || readRedirect(error)) throw error;
+    if (accessStatus(error) !== null || readRedirect(error)) throw error;
     return h(this.props.fallback, { error, reset: () => this.setState({ error: null }) });
   }
 }
@@ -273,7 +280,7 @@ function AppTree({ view }) {
     values: state.params,
     path: route.path,
     resetKey: view.key ?? state.pathname,
-    notFound: state.notFound,
+    access: accessOf(state),
     metadata,
   });
   return GlobalError ? h(GlobalErrorBoundary, { resetKey: view, fallback: GlobalError }, tree) : tree;
@@ -284,16 +291,17 @@ function AppTree({ view }) {
  * route slots as props next to `children`. Boundaries reset when `resetKey` changes; `path` and `values` (the
  * page's directories and raw params) key templates and the subtrees below layouts.
  */
-function wrap(segments, node, { state, params, values, path, resetKey, notFound, metadata }) {
+function wrap(segments, node, { state, params, values, path, resetKey, access, metadata }) {
   // Depth of the next layout down (or of the page), whose subtree is keyed by the segments in between.
   let inner = path?.length ?? 0;
   for (let i = segments.length - 1; i >= 0; i--) {
     const segment = segments[i];
     const depth = segment.path?.length ?? 0;
     const below = segmentsBelow({ path }, depth, values);
-    if (segment.notFound) {
-      const fallback = component(segment.notFound);
-      node = h(NotFoundBoundary, { resetKey, fallback, forced: notFound === i }, node);
+    for (const [status, field] of Object.entries(ACCESS_FIELDS)) {
+      if (!segment[field]) continue;
+      const forced = access?.index === i && access.status === Number(status);
+      node = h(AccessBoundary, { resetKey, status: Number(status), fallback: component(segment[field]), forced }, node);
     }
     if (segment.loading) node = h(Suspense, { fallback: h(component(segment.loading)) }, node);
     if (segment.error) node = h(ErrorBoundary, { resetKey, fallback: component(segment.error) }, node);

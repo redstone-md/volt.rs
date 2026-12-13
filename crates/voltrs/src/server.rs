@@ -153,6 +153,8 @@ struct Rendered {
     #[serde(default)]
     not_found: Option<usize>,
     #[serde(default)]
+    access: Option<crate::document::AccessFallback>,
+    #[serde(default)]
     global_error: bool,
     #[serde(flatten)]
     hints: CacheHints,
@@ -1504,6 +1506,7 @@ impl Server {
             error,
             action: None,
             not_found: None,
+            access: None,
             global_error: false,
             build_id: self.current().manifest.build_id.clone(),
             site: Site { name: self.config.site.name.clone(), url: self.config.site_url().to_owned() },
@@ -1597,6 +1600,7 @@ impl Server {
             state.data = data.clone();
         }
         state.not_found = rendered.not_found;
+        state.access = rendered.access;
         state.global_error = rendered.global_error;
         let route = build.manifest.route(&state.route);
         let mut hints = rendered.hints;
@@ -1619,8 +1623,13 @@ impl Server {
             Output::Buffered(html) => (document.render(&html), None),
         };
         let status = StatusCode::from_u16(rendered.status).unwrap_or(StatusCode::OK);
+        // A 404, 403 or 401 rendered by a cached route still depends on the request.
         let shared = route.filter(|r| {
-            !self.dev && !rendered.incomplete && !r.id.starts_with("/_") && (r.is_cached() || hints.is_static)
+            !self.dev
+                && status == StatusCode::OK
+                && !rendered.incomplete
+                && !r.id.starts_with("/_")
+                && (r.is_cached() || hints.is_static)
         });
         let cache = match shared {
             Some(route) => cache::cache_control(hints.revalidate.or(route.revalidate)),

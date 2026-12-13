@@ -28,6 +28,8 @@ pub struct Segment {
     pub loading: Option<Module>,
     pub error: Option<Module>,
     pub not_found: Option<Module>,
+    pub forbidden: Option<Module>,
+    pub unauthorized: Option<Module>,
     pub template: Option<Module>,
     /// Directory names from the app root to this segment, groups and dynamic segments included.
     pub path: Vec<String>,
@@ -54,6 +56,8 @@ impl Segment {
             loading: find(dir, "loading"),
             error: find(dir, "error"),
             not_found: find(dir, "not-found"),
+            forbidden: find(dir, "forbidden"),
+            unauthorized: find(dir, "unauthorized"),
             template: find(dir, "template"),
             files,
             path,
@@ -65,17 +69,21 @@ impl Segment {
             && self.loading.is_none()
             && self.error.is_none()
             && self.not_found.is_none()
+            && self.forbidden.is_none()
+            && self.unauthorized.is_none()
             && self.template.is_none()
             && self.files.is_empty()
             && self.slots.is_empty()
     }
 
-    pub fn modules(&self) -> [(&'static str, Option<&Module>); 5] {
+    pub fn modules(&self) -> [(&'static str, Option<&Module>); 7] {
         [
             ("layout", self.layout.as_ref()),
             ("loading", self.loading.as_ref()),
             ("error", self.error.as_ref()),
             ("notFound", self.not_found.as_ref()),
+            ("forbidden", self.forbidden.as_ref()),
+            ("unauthorized", self.unauthorized.as_ref()),
             ("template", self.template.as_ref()),
         ]
     }
@@ -385,6 +393,9 @@ struct AppDir {
 impl AppDir {
     fn new(dir: &Path) -> Result<Self> {
         let mut root = Self::segment(dir, &Place::root())?;
+        // `forbidden()` and `unauthorized()` always have a page to render, as in Next.js.
+        root.forbidden.get_or_insert(Module::Builtin("Forbidden"));
+        root.unauthorized.get_or_insert(Module::Builtin("Unauthorized"));
         if root.layout.is_none() {
             root.layout = Some(Module::Builtin("RootLayout"));
             if !root.slots.is_empty() {

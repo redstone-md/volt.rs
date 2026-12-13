@@ -1,7 +1,7 @@
 import { Fragment, createElement as h } from "react";
 import { renderToReadableStream, renderToString } from "react-dom/server";
 import DefaultDocument, { DocumentContext } from "../document.js";
-import { isNotFound, readRedirect } from "./errors.js";
+import { ACCESS_FIELDS, accessStatus, isNotFound, readRedirect } from "./errors.js";
 import { configs, handle, middleware } from "./handlers.js";
 import { localeFields, resolveProps, staticPaths } from "./pages.js";
 import { App, ERROR_ROUTE, NOT_FOUND_ROUTE, ServerInsertedHTMLContext, createView } from "./router.js";
@@ -71,7 +71,7 @@ async function renderView(routes, state, mode, sink, fields = {}) {
   const stream = await renderToReadableStream(element, {
     signal: controller.signal,
     onError(error) {
-      if (isNotFound(error) || readRedirect(error)) raised ??= error;
+      if (accessStatus(error) !== null || readRedirect(error)) raised ??= error;
       else if (error?.volt !== "abort") console.error(error);
       return typeof error?.digest === "string" ? error.digest : undefined;
     },
@@ -101,28 +101,38 @@ async function renderView(routes, state, mode, sink, fields = {}) {
   return null;
 }
 
-/** Segments with a `not-found` below the root, innermost first: where a `notFound()` may be caught. */
-const notFoundLevels = (route) =>
+/**
+ * Segments that may catch an access error of `status`, innermost first. `not-found` files below the root only:
+ * the root one renders as the not-found route. `forbidden` and `unauthorized` include the root segment, which
+ * always has one (the built-in page when the app has none).
+ */
+const accessLevels = (route, status) =>
   route.segments
-    .map((segment, index) => (index > 0 && segment.notFound ? index : -1))
-    .filter((index) => index > 0)
+    .map((segment, index) => (segment[ACCESS_FIELDS[status]] && (status !== 404 || index > 0) ? index : -1))
+    .filter((index) => index >= 0)
     .reverse();
 
+/** State and result fields of a page whose segment `index` renders its fallback for `status`. */
+const accessFields = (status, index) => (status === 404 ? { notFound: index } : { access: { status, index } });
+
 /**
- * Renders an App Router page. A `notFound()` that reaches the shell is retried with the innermost `not-found`
- * shown in place of its segment's children, then the next one out (the layout of that segment may be the one
- * that threw), before the root not-found page takes over.
+ * Renders an App Router page. A `notFound()`, `forbidden()` or `unauthorized()` that reaches the shell is
+ * retried with the innermost matching file shown in place of its segment's children, then the next one out
+ * (the layout of that segment may be the one that threw). A `notFound()` no segment catches is left to the
+ * root not-found page.
  */
 async function renderApp(routes, route, state, mode, sink) {
   try {
     return await renderView(routes, state, mode, sink);
   } catch (error) {
-    if (!isNotFound(error)) throw error;
-    for (const index of notFoundLevels(route)) {
+    const status = accessStatus(error);
+    if (status === null) throw error;
+    for (const index of accessLevels(route, status)) {
+      const fields = accessFields(status, index);
       try {
-        return await renderView(routes, { ...state, notFound: index, status: 404 }, mode, sink, { notFound: index });
+        return await renderView(routes, { ...state, ...fields, status }, mode, sink, fields);
       } catch (retry) {
-        if (!isNotFound(retry)) throw retry;
+        if (accessStatus(retry) === null) throw retry;
       }
     }
     throw error;

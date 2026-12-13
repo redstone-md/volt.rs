@@ -2,13 +2,22 @@
 
 use std::collections::BTreeMap;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::manifest::{Manifest, RouteEntry};
 
 pub const NOT_FOUND_ROUTE: &str = "/_not-found";
 pub const ERROR_ROUTE: &str = "/_error";
+
+/// A route segment that renders its `forbidden` or `unauthorized` file in place of its children.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccessFallback {
+    /// 403 for `forbidden()`, 401 for `unauthorized()`.
+    pub status: u16,
+    /// Index of the segment in the route.
+    pub index: usize,
+}
 
 /// Everything the client and the server renderer need to build the same React tree.
 #[derive(Debug, Clone, Serialize)]
@@ -29,6 +38,9 @@ pub struct PageState {
     /// Index of the route segment whose `not-found.tsx` replaces its children after `notFound()`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub not_found: Option<usize>,
+    /// The segment showing its `forbidden` or `unauthorized` file after `forbidden()` or `unauthorized()`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub access: Option<AccessFallback>,
     /// Set when `global-error.tsx` replaced the whole document because the root layout failed.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub global_error: bool,
@@ -350,6 +362,7 @@ mod tests {
             error: None,
             action: None,
             not_found: None,
+            access: None,
             global_error: false,
             build_id: String::new(),
             site: Site { name: String::new(), url: String::new() },

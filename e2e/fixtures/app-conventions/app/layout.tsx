@@ -32,7 +32,7 @@ export default function Root({ children }: LayoutProps) {
       <body>
         <nav>
           <Link href="/">Home</Link> <Link href="/blog">Blog</Link> <Link href="/blog/hello">Hello</Link>{" "}
-          <Link href="/blog/world">World</Link> <Link href="/blog/missing">Missing</Link>{" "}
+          <Link href="/blog/world">World</Link> <Link href="/blog/missing">Missing</Link> <Link href="/blog/members">Members</Link>{" "}
           <Link href="/cart">Cart</Link>
         </nav>
         <p id="root-segment">{String(segment)}</p>

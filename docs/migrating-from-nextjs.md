@@ -6,7 +6,7 @@ volt keeps the App Router and Pages Router file layouts, the component APIs and 
 
 | Next.js | volt |
 | --- | --- |
-| `app/**/page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, `global-error.tsx`, `not-found.tsx`, `template.tsx` | same |
+| `app/**/page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, `global-error.tsx`, `not-found.tsx`, `forbidden.tsx`, `unauthorized.tsx`, `template.tsx` | same; `forbidden()` and `unauthorized()` need no `authInterrupts` flag |
 | `favicon.ico`, `icon.*`, `apple-icon.*`, `opengraph-image.*`, `twitter-image.*`, `manifest.json`, `robots.txt`, `sitemap.xml` files | same (image files only: no `opengraph-image.tsx`) |
 | `app/sitemap.ts`, `app/robots.ts`, `app/manifest.ts` | same, plus Rust `#[sitemap]` providers |
 | `[slug]`, `[...slug]`, `[[...slug]]`, `(group)`, `_private` | same |

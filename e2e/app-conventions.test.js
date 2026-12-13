@@ -143,6 +143,28 @@ await check("a nested not-found catches notFound() after client navigation", asy
   await page.locator("#post", { hasText: "Post hello" }).waitFor();
 });
 
+await check("forbidden() renders the nearest forbidden file with status 403", async () => {
+  const { status, body, headers } = await html("/blog/members");
+  assert.equal(status, 403);
+  assert.match(body, /id="blog-layout"/);
+  assert.match(body, /Members only/);
+  assert.match(body, /<meta name="robots" content="noindex"/);
+  assert.match(headers.get("cache-control"), /private|no-store/);
+  await page.goto(`${base}/blog`, { waitUntil: "networkidle" });
+  await page.click("a[href='/blog/members']");
+  await page.locator("#blog-forbidden").waitFor();
+  assert.equal(await page.locator("#blog-layout").count(), 1);
+});
+
+await check("unauthorized() without a file renders the built-in 401 page", async () => {
+  const { status, body } = await html("/blog/drafts");
+  assert.equal(status, 401);
+  assert.match(body, /You need to sign in to access this page\./);
+  assert.doesNotMatch(body, /id="blog-layout"/);
+  await page.goto(`${base}/blog/drafts`, { waitUntil: "networkidle" });
+  await page.getByText("You need to sign in to access this page.").waitFor();
+});
+
 await check("global-error replaces the root layout when it throws on the client", async () => {
   await page.goto(base, { waitUntil: "networkidle" });
   await page.click("#crash");

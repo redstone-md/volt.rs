@@ -67,11 +67,11 @@ function overridden(files, meta) {
 
 /**
  * Merges `metadata` / `generateMetadata` and metadata files from every segment, Next.js style, and adds
- * `[i18n]` alternates for `state`. With `state.notFound` (the index of the segment showing its `not-found`),
- * only that segment and its parents count.
+ * `[i18n]` alternates for `state`. With `state.notFound` or `state.access` (the index of the segment showing its
+ * `not-found`, `forbidden` or `unauthorized` file), only that segment and its parents count.
  */
 export async function resolveMetadata(route, props, site, state) {
-  const notFound = state?.notFound;
+  const notFound = state?.notFound ?? state?.access?.index;
   const levels = [...route.segments.map((s) => [s.layout, s.files]), [route.page, route.files]];
   const shown = notFound == null ? levels : levels.slice(0, notFound + 1);
   const merged = { metadataBase: site?.url };
