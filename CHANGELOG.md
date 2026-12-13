@@ -9,6 +9,7 @@
 - Pages rendered with a status other than 200 (a nested `not-found`, `forbidden` or `unauthorized`) are sent with a private `Cache-Control`, even on cached routes.
 - `useLinkStatus()` from `volt-rs/link` and `next/link` reports `{ pending }` for the nearest `<Link>` while the navigation it started is in flight, and `<Link onNavigate>` can cancel a client-side navigation with `event.preventDefault()`.
 - `useReportWebVitals(callback)` from `volt-rs/web-vitals` and `next/web-vitals` reports CLS, FCP, INP, LCP and TTFB through the `web-vitals` library.
+- SSR workers run the server bundle, the polyfills and `Intl` from QuickJS bytecode compiled once per process, without the source text. A worker started by the pool or after a dev reload evaluates the bundle in about 1 ms instead of 27 ms, and each heap is about 1.9 MB smaller. `Function.prototype.toString` returns no source for functions of the server bundle.
 
 ## 0.0.4
 

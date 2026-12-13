@@ -1,10 +1,11 @@
 //! React rendering on a pool of QuickJS workers.
 
+mod bytecode;
 mod fetch;
 mod pool;
 
 use std::cell::Cell;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -177,6 +178,7 @@ pub struct Engine {
 struct Shared {
     generation: AtomicU64,
     bundle: std::sync::RwLock<PathBuf>,
+    bytecode: bytecode::BytecodeCache,
 }
 
 impl Shared {
@@ -193,8 +195,11 @@ impl Engine {
     /// Starts the minimum number of workers and waits until the first one has evaluated the bundle.
     pub fn start(options: EngineOptions) -> Result<Self> {
         let (jobs, receiver) = flume::unbounded::<Job>();
-        let shared =
-            Arc::new(Shared { generation: AtomicU64::new(0), bundle: std::sync::RwLock::new(options.bundle.clone()) });
+        let shared = Arc::new(Shared {
+            generation: AtomicU64::new(0),
+            bundle: std::sync::RwLock::new(options.bundle.clone()),
+            bytecode: bytecode::BytecodeCache::default(),
+        });
         let pool = pool::Pool::new(receiver, shared, options);
         pool.start()?;
         Ok(Self { jobs, pool })
@@ -324,7 +329,7 @@ impl Worker {
     /// Serves jobs until the queue closes or, past the pool's minimum, no job came for its idle time.
     fn run(pool: Arc<pool::Pool>, ready: Option<std::sync::mpsc::Sender<Result<(), String>>>) {
         let (options, jobs, shared) = (&pool.options, &pool.jobs, &pool.shared);
-        let loaded = Self::load(options, &shared.bundle(), shared.generation());
+        let loaded = Self::load(options, shared, shared.generation());
         match (&loaded, ready) {
             (_, Some(ready)) => {
                 let _ = ready.send(loaded.as_ref().map(|_| ()).map_err(Clone::clone));
@@ -349,7 +354,7 @@ impl Worker {
             };
             let current = shared.generation();
             if current != worker.generation {
-                match Self::load(options, &shared.bundle(), current) {
+                match Self::load(options, shared, current) {
                     Ok(fresh) => worker = fresh,
                     Err(message) => {
                         job.reply.finish(Err(message));
@@ -363,9 +368,8 @@ impl Worker {
         pool::release_memory();
     }
 
-    fn load(options: &EngineOptions, bundle: &Path, generation: u64) -> Result<Self, String> {
-        let code = std::fs::read_to_string(bundle)
-            .map_err(|e| format!("cannot read server bundle {}: {e}", bundle.display()))?;
+    fn load(options: &EngineOptions, shared: &Shared, generation: u64) -> Result<Self, String> {
+        let bundle = shared.bundle();
         let runtime = Runtime::new().map_err(|e| e.to_string())?;
         runtime.set_memory_limit(options.memory_limit);
         runtime.set_gc_threshold(GC_THRESHOLD);
@@ -382,9 +386,18 @@ impl Worker {
         let client = FetchClient { fetcher: Fetcher::new(options.fetch.clone()), done, fetching: fetching.clone() };
         context.with(|ctx| -> Result<(), String> {
             install_host(&ctx, env, client).map_err(|e| describe(&ctx, e))?;
-            ctx.eval::<(), _>(POLYFILLS).map_err(|e| describe(&ctx, e))?;
-            ctx.eval::<(), _>(INTL).map_err(|e| describe(&ctx, e))?;
-            eval_file(&ctx, &code, bundle).map_err(|e| describe(&ctx, e))
+            bytecode::run_builtin(&ctx, "polyfills.js", POLYFILLS).map_err(|e| describe(&ctx, e))?;
+            bytecode::run_builtin(&ctx, "intl.js", INTL).map_err(|e| describe(&ctx, e))?;
+            let read = || {
+                std::fs::read_to_string(&bundle)
+                    .map_err(|e| format!("cannot read server bundle {}: {e}", bundle.display()))
+            };
+            let compiled = shared.bytecode.get_or_compile(&ctx, generation, read, &bundle.display().to_string());
+            let bytes = compiled.map_err(|error| match error {
+                bytecode::CompileError::Read(message) => message,
+                bytecode::CompileError::Js(error) => describe(&ctx, error),
+            })?;
+            bytecode::run(&ctx, &bytes).map_err(|e| describe(&ctx, e))
         })?;
         Ok(Self { _runtime: runtime, context, generation, deadline, fetched, fetching })
     }
@@ -685,14 +698,6 @@ fn install_host<'js>(ctx: &Ctx<'js>, env: &str, client: FetchClient) -> rquickjs
     let zone = local_time_zone();
     host.set("timeZone", Function::new(ctx.clone(), move || zone.clone())?)?;
     ctx.globals().set("__volt_host", host)
-}
-
-fn eval_file<'js>(ctx: &Ctx<'js>, code: &str, path: &Path) -> rquickjs::Result<()> {
-    let mut options = rquickjs::context::EvalOptions::default();
-    options.global = true;
-    options.strict = false;
-    options.filename = Some(path.display().to_string());
-    ctx.eval_with_options::<(), _>(code, options)
 }
 
 fn describe<'js>(ctx: &Ctx<'js>, error: rquickjs::Error) -> String {

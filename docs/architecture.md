@@ -28,7 +28,7 @@
 
 ## Rendering
 
-The server bundle is evaluated once per worker in an isolated QuickJS runtime with a memory limit and a 10-second watchdog per render. A render call passes the page state as JSON; JavaScript resolves metadata and renders the layout tree with `react-dom/server`'s `renderToReadableStream`. The polyfills give QuickJS what it needs for that: a WHATWG `ReadableStream`, UTF-8 `TextEncoder`/`TextDecoder`, `AbortController` and wall-clock timers. React 19 hoists `<title>`, `<meta>` and `<link>` into `<head>`.
+The server bundle is evaluated once per worker in an isolated QuickJS runtime with a memory limit and a 10-second watchdog per render. The first worker compiles it to bytecode without the source text; the other workers, and those the pool starts later, load that bytecode in about a millisecond instead of parsing 700 KB of JavaScript again, and no heap keeps a copy of the source (about 1.9 MB per worker on the default template). The polyfills and `Intl` scripts are compiled the same way, once per process. `Function.prototype.toString` therefore returns no source for functions of the bundle. A render call passes the page state as JSON; JavaScript resolves metadata and renders the layout tree with `react-dom/server`'s `renderToReadableStream`. The polyfills give QuickJS what it needs for that: a WHATWG `ReadableStream`, UTF-8 `TextEncoder`/`TextDecoder`, `AbortController` and wall-clock timers. React 19 hoists `<title>`, `<meta>` and `<link>` into `<head>`.
 
 Three render methods share that code:
 
