@@ -105,6 +105,15 @@ await check("shows loading.tsx at once while a slow loader runs", async () => {
   assert.ok(Date.now() - clicked >= 1400, "the page waited for the loader");
 });
 
+await check("useLinkStatus is pending from the click until the page shows", async () => {
+  await page.goto(base, { waitUntil: "networkidle" });
+  assert.equal(await page.locator("#slow-pending").count(), 0);
+  await page.click("a[href='/slow']");
+  await page.locator("#slow-pending").waitFor({ timeout: 1000 });
+  await page.locator("#slow-title", { hasText: "Slow report" }).waitFor();
+  assert.equal(await page.locator("#slow-pending").count(), 0);
+});
+
 await check("Back during the loading UI keeps the URL and the content together", async () => {
   await page.goto(base, { waitUntil: "networkidle" });
   await page.click("a[href='/slow']");

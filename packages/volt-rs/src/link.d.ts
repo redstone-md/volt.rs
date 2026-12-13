@@ -9,7 +9,12 @@ export interface LinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>,
   prefetch?: boolean;
   /** `[i18n]` locale to link to; `false` uses `href` as given. Defaults to the current locale. */
   locale?: string | false;
+  /** Called before a client-side navigation; `event.preventDefault()` cancels it. */
+  onNavigate?: (event: { preventDefault(): void }) => void;
 }
+
+/** `{ pending }` of the nearest `Link`: `true` from its click until the navigation it started completes. */
+export function useLinkStatus(): { pending: boolean };
 
 declare const Link: ForwardRefExoticComponent<LinkProps & RefAttributes<HTMLAnchorElement>>;
 export default Link;
