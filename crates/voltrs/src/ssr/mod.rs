@@ -517,14 +517,21 @@ impl Worker {
     /// after the render promise resolves; left queued, each one keeps its whole request alive, and the heap
     /// grows by one render tree per request until it hits the memory limit.
     fn run_due_timers<'js>(&self, ctx: &Ctx<'js>, tick: &Function<'js>) {
+        // One deadline covers the whole drain, so many slow callbacks cannot hold the worker past it.
+        let deadline = Instant::now() + RENDER_TIMEOUT;
+        self.set_deadline(Some(deadline));
         for _ in 0..MAX_IDLE_TIMERS {
-            self.guarded(|| while ctx.execute_pending_job() {});
-            match self.guarded(|| tick.call::<_, i32>(())) {
+            while ctx.execute_pending_job() {}
+            if Instant::now() > deadline {
+                break;
+            }
+            match tick.call::<_, i32>(()) {
                 Ok(0) => {}
-                Ok(_) => return,
+                Ok(_) => break,
                 Err(error) => crate::log::js("error", &describe(ctx, error)),
             }
         }
+        self.set_deadline(None);
     }
 
     /// Calls the job's function; a non-promise result or a synchronous error finishes it at once.
