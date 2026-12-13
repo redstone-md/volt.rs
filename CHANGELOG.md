@@ -8,6 +8,7 @@
 - `forbidden()` and `unauthorized()` from `volt-rs/navigation` and `next/navigation` render the nearest `forbidden.tsx` or `unauthorized.tsx` with status 403 or 401, on the server and after client navigation; without a file, a built-in page renders inside the root layout. Route handlers that throw them answer 403 or 401.
 - Pages rendered with a status other than 200 (a nested `not-found`, `forbidden` or `unauthorized`) are sent with a private `Cache-Control`, even on cached routes.
 - `useLinkStatus()` from `volt-rs/link` and `next/link` reports `{ pending }` for the nearest `<Link>` while the navigation it started is in flight, and `<Link onNavigate>` can cancel a client-side navigation with `event.preventDefault()`.
+- `useReportWebVitals(callback)` from `volt-rs/web-vitals` and `next/web-vitals` reports CLS, FCP, INP, LCP and TTFB through the `web-vitals` library.
 
 ## 0.0.4
 

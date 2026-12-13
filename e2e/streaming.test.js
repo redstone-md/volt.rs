@@ -114,6 +114,11 @@ await check("useLinkStatus is pending from the click until the page shows", asyn
   assert.equal(await page.locator("#slow-pending").count(), 0);
 });
 
+await check("useReportWebVitals reports the page's vitals", async () => {
+  await page.goto(base, { waitUntil: "networkidle" });
+  await page.waitForFunction(() => window.vitals?.includes("TTFB") && window.vitals.includes("FCP"));
+});
+
 await check("Back during the loading UI keeps the URL and the content together", async () => {
   await page.goto(base, { waitUntil: "networkidle" });
   await page.click("a[href='/slow']");

@@ -88,6 +88,9 @@ declare module "next/dynamic" {
 declare module "next/cache" {
   export * from "volt-rs/cache";
 }
+declare module "next/web-vitals" {
+  export * from "volt-rs/web-vitals";
+}
 declare module "next/server" {
   export * from "volt-rs/server";
 }
