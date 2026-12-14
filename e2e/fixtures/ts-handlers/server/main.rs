@@ -17,6 +17,19 @@ async fn rust(_ctx: Ctx) -> Json<Value> {
     Json(json!({ "from": "rust" }))
 }
 
+/// Ids that `after()` callbacks reported, kept here because every SSR worker has its own JavaScript globals.
+static AFTER: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// `?id=` records an id; without it, lists them.
+#[get("/api/after-log")]
+async fn after_log(ctx: Ctx) -> Json<Value> {
+    let mut ids = AFTER.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(id) = ctx.query_param("id") {
+        ids.push(id);
+    }
+    Json(json!({ "ids": *ids }))
+}
+
 fn main() {
     App::new()
         .middleware(|ctx: Ctx| async move {

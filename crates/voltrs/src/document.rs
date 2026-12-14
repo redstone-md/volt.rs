@@ -1,6 +1,7 @@
 //! Assembles the final HTML document around React's output.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -57,6 +58,19 @@ pub struct PageState {
     /// Set on a client navigation that only changes slots: the client keeps its current page.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub retain: bool,
+    /// The request a server render reads with `headers()` and `cookies()`. Never serialized with the state,
+    /// which is sent to the browser: the renderer receives it beside the state.
+    #[serde(skip)]
+    pub request: Option<Arc<RenderRequest>>,
+}
+
+/// What `next/headers` sees of the request while a page renders.
+#[derive(Debug, Default, Serialize)]
+pub struct RenderRequest {
+    pub headers: Vec<(String, String)>,
+    /// A `force-static` page: it sees no headers and reading them does not make it dynamic, as in Next.js.
+    #[serde(rename = "static", skip_serializing_if = "std::ops::Not::not")]
+    pub fixed: bool,
 }
 
 /// The page a slot renders. `route` is `None` when no page of the slot matches the URL: a hard load renders the
@@ -370,6 +384,7 @@ mod tests {
             export: false,
             slots: BTreeMap::new(),
             retain: false,
+            request: None,
         };
         let head =
             Document { manifest: &manifest, route: None, state: &state, dev: false, base_path: "", inserted: "" }

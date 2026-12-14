@@ -41,7 +41,7 @@ const MEDIA: [&str; 13] =
 const SCRIPTS: [&str; 8] = ["js", "jsx", "ts", "tsx", "mjs", "cjs", "mts", "cts"];
 
 /// Next.js import paths served by the volt runtime.
-const COMPAT: [(&str, &str); 16] = [
+const COMPAT: [(&str, &str); 19] = [
     ("next/link", "volt-rs/link"),
     ("next/navigation", "volt-rs/navigation"),
     ("next/router", "volt-rs/router"),
@@ -55,6 +55,9 @@ const COMPAT: [(&str, &str); 16] = [
     ("next/cache", "volt-rs/cache"),
     ("next/web-vitals", "volt-rs/web-vitals"),
     ("next/server", "volt-rs/server"),
+    ("next/headers", "volt-rs/headers"),
+    ("node:async_hooks", "volt-rs/async-hooks"),
+    ("async_hooks", "volt-rs/async-hooks"),
     ("next/font/google", "volt-rs/font/google"),
     ("next/font/local", "volt-rs/font/local"),
     ("next", "volt-rs"),
@@ -79,6 +82,8 @@ struct Shared {
     refresh: bool,
     /// Ids of the modules instrumented for Fast Refresh.
     refreshed: Mutex<HashSet<String>>,
+    /// Whether `await`s keep their `AsyncLocalStorage` context: server builds.
+    async_context: bool,
 }
 
 impl Shared {
@@ -91,6 +96,11 @@ impl Shared {
 
 #[derive(Debug)]
 struct VoltPlugin(Arc<Shared>);
+
+/// Whether a file extension is one of a JavaScript or TypeScript module.
+pub fn is_script(extension: &str) -> bool {
+    SCRIPTS.contains(&extension.to_ascii_lowercase().as_str())
+}
 
 fn strip_query(id: &str) -> &str {
     id.split(['?', '#']).next().unwrap_or(id)
@@ -333,6 +343,16 @@ impl Plugin for VoltPlugin {
                 Some(crate::fonts::Transformed { code: magic.to_string(), map })
             }
         };
+        if self.0.async_context && crate::async_context::applies(&self.0.root, id) {
+            let code = transformed.as_ref().map_or(args.code.as_str(), |t| t.code.as_str());
+            if let Some(rewritten) = crate::async_context::instrument(id, code) {
+                let map = match &transformed {
+                    Some(previous) => rolldown_sourcemap::collapse_sourcemaps(&[&previous.map, &rewritten.map]),
+                    None => rewritten.map,
+                };
+                transformed = Some(crate::fonts::Transformed { code: rewritten.code, map });
+            }
+        }
         if self.0.refresh && crate::refresh::is_app_module(&self.0.root, id) {
             let module = crate::refresh::module_id(&self.0.root, id);
             let code = transformed.as_ref().map_or(args.code.as_str(), |t| t.code.as_str());
@@ -680,6 +700,7 @@ impl<'a> Bundle<'a> {
             failures: Mutex::default(),
             refresh: client && self.dev,
             refreshed: Mutex::default(),
+            async_context: !client && crate::async_context::used(&self.project.root),
         })
     }
 
@@ -697,6 +718,10 @@ impl<'a> Bundle<'a> {
             ("process.env.__VOLT_LOCALES__".to_owned(), format!("{:?}", config.i18n.locales.join(","))),
             ("process.env.__VOLT_DEFAULT_LOCALE__".to_owned(), format!("{:?}", config.default_locale())),
             ("process.env.__VOLT_IMAGES__".to_owned(), image_settings(&config.images)),
+            (
+                "process.env.__VOLT_ASYNC_CONTEXT__".to_owned(),
+                (!client && crate::async_context::used(&self.project.root)).to_string(),
+            ),
         ]);
         define.extend(build.define.iter().map(|(k, v)| (k.clone(), v.clone())));
         let sdk = to_slash(&self.project.sdk_file());

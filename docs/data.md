@@ -283,7 +283,7 @@ export async function POST(request: Request) {
 - `export const dynamic = "force-static"` on a handler without params runs its `GET` once at `volt build` and serves the stored response (status, headers and body) from then on; `volt export` writes it as a file, e.g. `app/feed.xml/route.ts` becomes `feed.xml`. Other handlers run on every request, as in Next.js 15.
 - `volt routes` lists the handlers next to the pages.
 
-The QuickJS runtime provides `Request`, `Response` (`json()`, `redirect()`, `error()`), `Headers` (`getSetCookie()`), `URL`, `URLSearchParams`, `FormData`, `Blob`, `File`, `TextEncoder`, `TextDecoder`, `ReadableStream`, `AbortController`, `atob`/`btoa`, timers and `fetch`. There are no Node.js modules (`fs`, `crypto`, `Buffer`, ...): use a Rust API route for those. `next/server` (`volt-rs/server`) exports `NextRequest` (`nextUrl`, `cookies`), `NextResponse` (`json`, `redirect`, `rewrite`, `next`, `cookies`), `NextURL` and `userAgent`. Under `[build] base_path`, `request.nextUrl.pathname` leaves the base path out and `nextUrl.basePath` holds it, as in Next.js; `request.url`, `nextUrl.href` and a `clone()` with a new `pathname` keep it, so `NextResponse.redirect(url)` of a cloned `nextUrl` stays below the base path.
+The QuickJS runtime provides `Request`, `Response` (`json()`, `redirect()`, `error()`), `Headers` (`getSetCookie()`), `URL`, `URLSearchParams`, `FormData`, `Blob`, `File`, `TextEncoder`, `TextDecoder`, `ReadableStream`, `AbortController`, `atob`/`btoa`, timers and `fetch`. There are no Node.js modules (`fs`, `crypto`, `Buffer`, ...): use a Rust API route for those. `next/server` (`volt-rs/server`) exports `NextRequest` (`nextUrl`, `cookies`), `NextResponse` (`json`, `redirect`, `rewrite`, `next`, `cookies`), `NextURL`, `userAgent` and `after`. Under `[build] base_path`, `request.nextUrl.pathname` leaves the base path out and `nextUrl.basePath` holds it, as in Next.js; `request.url`, `nextUrl.href` and a `clone()` with a new `pathname` keep it, so `NextResponse.redirect(url)` of a cloned `nextUrl` stays below the base path.
 
 ### fetch on the server
 
@@ -296,6 +296,30 @@ fetch_timeout_secs = 10
 ```
 
 With the default, empty `fetch_allow`, any host may be fetched as long as every address it resolves to is public, so code that fetches user-supplied URLs cannot reach `localhost`, private networks or cloud metadata endpoints. A non-empty list allows only the listed hosts (`*.` matches subdomains, `:port` pins the port, `*` allows any host) and lets those resolve to private addresses. `HTTP_PROXY` variables are not used.
+
+### Request context: next/headers, after and AsyncLocalStorage
+
+Route handlers and `middleware.ts` can read the request the Next.js way, including after any number of `await`s:
+
+```ts
+import { cookies, headers } from "next/headers";
+import { after } from "next/server";
+
+export async function POST() {
+  const jar = await cookies();
+  const agent = (await headers()).get("user-agent");
+  jar.set("seen", "yes", { httpOnly: true }); // added to the response as Set-Cookie
+  after(() => console.log("sent to", agent)); // runs once the response is finished
+  return Response.json({ theme: jar.get("theme")?.value ?? "light" });
+}
+```
+
+- `headers()` and `cookies()` return promises, as in Next.js 15+. `cookies().set()` and `delete()` work in route handlers and middleware; while a page renders they throw, as in Next.js.
+- `after(task)` (`next/server`) runs a function or promise after the response, in the same request context; failures are logged.
+- `AsyncLocalStorage` from `node:async_hooks` (or `async_hooks`) keeps its store across `await`, `.then` callbacks and timers, so libraries built on it work in route handlers.
+- A page whose server render reads `headers()`, `cookies()`, `connection()` or `unstable_noStore()` is rendered per request: it is not cached even with `revalidate`, and `volt build` does not prerender it. A `force-static` page sees no headers and stays static. Page components and `generateMetadata` also run in the browser until React Server Components land, where these functions throw: read request data for a page in a Rust loader (`ctx.cookie()`, `ctx.header()`).
+
+QuickJS reports no hook when an `await` resumes, so `volt build` rewrites each `await` of the app and of the volt runtime to save and restore the context, and binds `.then` callbacks and timers to the context they were registered in. This runs only in apps whose sources use `next/headers`, `after()`, `connection()`, `unstable_noStore()` or `async_hooks`; other apps keep the plain code and lose nothing. Where it is on, server renders are about 10% slower. Code in `node_modules` keeps its own `await`s: a library that awaits internally and then calls back into app code can see the context of another request in that callback.
 
 ## TypeScript middleware
 

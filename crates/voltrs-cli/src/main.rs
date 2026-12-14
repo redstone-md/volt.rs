@@ -1,5 +1,6 @@
 //! The `volt` command.
 
+mod async_context;
 mod bundler;
 mod cargo;
 mod compress;
