@@ -315,7 +315,7 @@ export async function POST() {
 ```
 
 - `headers()` and `cookies()` return promises, as in Next.js 15+. `cookies().set()` and `delete()` work in route handlers and middleware; while a page renders they throw, as in Next.js.
-- `after(task)` (`next/server`) runs a function or promise after the response, in the same request context; failures are logged.
+- `after(task)` (`next/server`) runs a function or promise after the response, in the same request context; failures are logged. In `middleware.ts` it runs once the middleware has answered: when the middleware lets the request through (`NextResponse.next()`), the page or handler may still be rendering.
 - `AsyncLocalStorage` from `node:async_hooks` (or `async_hooks`) keeps its store across `await`, `.then` callbacks and timers, so libraries built on it work in route handlers.
 - A page whose server render reads `headers()`, `cookies()`, `connection()` or `unstable_noStore()` is rendered per request: it is not cached even with `revalidate`, and `volt build` does not prerender it. A `force-static` page sees no headers and stays static. Page components and `generateMetadata` also run in the browser until React Server Components land, where these functions throw: read request data for a page in a Rust loader (`ctx.cookie()`, `ctx.header()`).
 
