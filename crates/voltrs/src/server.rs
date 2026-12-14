@@ -1042,7 +1042,7 @@ impl Server {
         match policy {
             Some(revalidate) if response.status == StatusCode::OK => {
                 response.headers.insert(header::CACHE_CONTROL, cache::cache_control(revalidate));
-                let page = CachedPage { response: response.clone(), data: None };
+                let page = CachedPage { response: response.clone(), data: None, tags: ctx.cache_tags() };
                 self.cache.put(key, &page, revalidate.map(Duration::from_secs), ticket);
             }
             _ if shared => self.cache.release(&key),
@@ -1075,6 +1075,7 @@ impl Server {
         };
         let policy = output.as_ref().filter(|o| !o.dynamic && !self.dev).map(|o| o.revalidate);
         // A shared file must not depend on the visitor, so `#[sitemap]` providers then see a bare request.
+        let request = ctx;
         let synthetic;
         let ctx = match policy {
             Some(_) => {
@@ -1103,6 +1104,12 @@ impl Server {
                 self.sitemap_entries(ctx, value).await.map(|entries| Response::text(seo::llms(&self.config, &entries)))
             }
         };
+        if policy.is_some() {
+            // Tags the providers set on the bare request belong to the file cached for this one.
+            for tag in ctx.cache_tags() {
+                request.cache_tag(&tag);
+            }
+        }
         Some(response.map(|response| (response, policy)))
     }
 
@@ -1221,7 +1228,7 @@ impl Server {
         let ticket = self.cache.ticket();
         let page = self.generate(ctx, &build, path, &search, self.mode(Some(ctx), true)).await;
         if page.response.status == StatusCode::OK && !page.incomplete {
-            self.cache.put(key, &page.cached(), Self::ttl(&build, path, &page), ticket);
+            self.cache.put(key, &page.cached(ctx), Self::ttl(&build, path, &page), ticket);
         }
         page
     }
@@ -1241,7 +1248,7 @@ impl Server {
             let page = server.generate(&ctx, &build, &path, &search, server.mode(None, true)).await;
             match page.response.status {
                 StatusCode::OK if !page.incomplete => {
-                    server.cache.put(key, &page.cached(), Self::ttl(&build, &path, &page), ticket)
+                    server.cache.put(key, &page.cached(&ctx), Self::ttl(&build, &path, &page), ticket)
                 }
                 StatusCode::NOT_FOUND => server.cache.remove(&key),
                 status => {
@@ -1285,6 +1292,7 @@ impl Server {
                 if let Some(data) = page.data {
                     state.data = data;
                 }
+                state.tags = ctx.cache_tags();
                 // A page that timed out at build time is left to be rendered on request.
                 let status = if page.incomplete { StatusCode::SERVICE_UNAVAILABLE } else { page.response.status };
                 Prerendered {
@@ -1385,6 +1393,7 @@ impl Server {
         // `force-static` pages render once per pathname and are shared with every visitor, so their loader
         // sees a request without query, cookies or headers, as in Next.js.
         let search = if entry.force_static { "" } else { search };
+        let request = ctx;
         let synthetic;
         let ctx = if entry.force_static {
             synthetic = self.synthetic(pathname);
@@ -1395,6 +1404,12 @@ impl Server {
         let data = self.load(ctx, &entry.id, &params).await?;
         let mounted = from.map_or(&[][..], |from| &from.segments[..]);
         let slots = self.slots(ctx, &build, &entry.segments, pathname, false, mounted).await?;
+        if entry.force_static {
+            // Tags set on the shared request still belong to the page cached for this request.
+            for tag in ctx.cache_tags() {
+                request.cache_tag(&tag);
+            }
+        }
         let mut state = self.state(entry.id.clone(), pathname, search, params.to_json(), data, 200, None);
         state.slots = slots;
         Ok(state)
@@ -1514,6 +1529,7 @@ impl Server {
             export: crate::config::is_export(),
             slots: BTreeMap::new(),
             retain: false,
+            tags: Vec::new(),
         }
     }
 
@@ -1687,8 +1703,8 @@ impl Server {
 }
 
 impl Page {
-    fn cached(&self) -> CachedPage {
-        CachedPage { response: self.response.clone(), data: self.data.clone() }
+    fn cached(&self, ctx: &Ctx) -> CachedPage {
+        CachedPage { response: self.response.clone(), data: self.data.clone(), tags: ctx.cache_tags() }
     }
 }
 
