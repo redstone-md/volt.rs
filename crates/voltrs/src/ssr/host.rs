@@ -71,7 +71,10 @@ pub(super) struct FetchClient {
 pub(super) fn install_host<'js>(ctx: &Ctx<'js>, env: &str, client: FetchClient) -> rquickjs::Result<()> {
     let host = Object::new(ctx.clone())?;
     host.set("env", env)?;
-    let next = Cell::new(0u32);
+    // Ids of `fetch` requests and image renders, which share `__volt_fetched` to deliver their results.
+    let next = Rc::new(Cell::new(0u32));
+    #[cfg(feature = "og")]
+    install_og(ctx, &host, &client, next.clone())?;
     // `fetch(request, body)` returns an id; the response arrives later through `__volt_fetched`.
     host.set(
         "fetch",
@@ -133,6 +136,48 @@ pub(super) fn install_host<'js>(ctx: &Ctx<'js>, env: &str, client: FetchClient) 
     let zone = local_time_zone();
     host.set("timeZone", Function::new(ctx.clone(), move || zone.clone())?)?;
     ctx.globals().set("__volt_host", host)
+}
+
+/// `og(request, buffers)` queues an `ImageResponse` render and returns an id, like `fetch`: the image arrives
+/// through `__volt_fetched` as the body of a response.
+#[cfg(feature = "og")]
+fn install_og<'js>(
+    ctx: &Ctx<'js>,
+    host: &Object<'js>,
+    client: &FetchClient,
+    next: Rc<Cell<u32>>,
+) -> rquickjs::Result<()> {
+    let (done, fetching) = (client.done.clone(), client.fetching.clone());
+    let og = move |ctx: Ctx<'js>, request: String, buffers: rquickjs::Array<'js>| -> rquickjs::Result<u32> {
+        let request: crate::og::OgRequest = serde_json::from_str(&request)
+            .map_err(|e| rquickjs::Exception::throw_type(&ctx, &format!("invalid ImageResponse: {e}")))?;
+        let mut bytes = Vec::with_capacity(buffers.len());
+        for buffer in buffers.iter::<TypedArray<'js, u8>>() {
+            let buffer = buffer?;
+            // SAFETY: the bytes are copied before any JavaScript runs again.
+            bytes.push(unsafe { buffer.as_bytes() }.map(Bytes::copy_from_slice).unwrap_or_default());
+        }
+        let id = next.get().wrapping_add(1);
+        next.set(id);
+        fetching.set(fetching.get() + 1);
+        let done = done.clone();
+        crate::og::spawn(request, bytes, move |result| {
+            let result = result.map(|(format, body)| {
+                let headers = vec![("content-type".to_owned(), format.content_type().to_owned())];
+                let head = FetchResponse {
+                    status: 200,
+                    status_text: "OK".into(),
+                    headers,
+                    url: String::new(),
+                    redirected: false,
+                };
+                (head, body)
+            });
+            let _ = done.send(Fetched { id, result });
+        });
+        Ok(id)
+    };
+    host.set("og", Function::new(ctx.clone(), og)?)
 }
 
 pub(super) fn describe<'js>(ctx: &Ctx<'js>, error: rquickjs::Error) -> String {

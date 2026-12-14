@@ -68,7 +68,11 @@ impl<'a> Bundle<'a> {
         let mut table = Vec::new();
         for (index, handler) in self.handlers.iter().enumerate() {
             imports.push_str(&Self::import(&Module::File(handler.file.clone()), &format!("handler{index}")));
-            table.push(format!("{:?}: handler{index}", handler.id));
+            let module = if handler.image { format!("imageRoute(handler{index})") } else { format!("handler{index}") };
+            table.push(format!("{:?}: {module}", handler.id));
+        }
+        if self.handlers.iter().any(|handler| handler.image) {
+            imports.push_str("import { imageRoute } from \"volt-rs/internal/handlers\";\n");
         }
         let middleware = match &self.middleware {
             Some(middleware) => {

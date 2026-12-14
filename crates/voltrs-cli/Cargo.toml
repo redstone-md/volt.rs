@@ -12,6 +12,10 @@ repository.workspace = true
 homepage.workspace = true
 rust-version.workspace = true
 
+[features]
+## `ImageResponse` (`volt-rs/og`, `next/og`) in apps served by `volt start`. Prebuilt releases include it.
+og = ["voltrs/og"]
+
 [[bin]]
 name = "volt"
 path = "src/main.rs"

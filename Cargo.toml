@@ -12,6 +12,7 @@ homepage = "https://github.com/redstone-md/volt.rs"
 rust-version = "1.88"
 
 [workspace.dependencies]
+takumi = { version = "2.23", default-features = false, features = ["raster-backend", "woff2", "woff", "png", "jpeg", "webp", "svg-source"] }
 voltrs = { path = "crates/voltrs", version = "0.0.4" }
 voltrs-macros = { path = "crates/voltrs-macros", version = "0.0.4" }
 anyhow = "1"

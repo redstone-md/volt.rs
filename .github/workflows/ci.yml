@@ -24,6 +24,8 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      - run: cargo clippy -p voltrs-cli --all-targets --features og -- -D warnings
+      - run: "cargo test -p voltrs --features og og::"
 
   e2e:
     runs-on: ubuntu-latest
