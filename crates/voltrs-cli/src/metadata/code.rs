@@ -90,7 +90,9 @@ fn string(expression: &Expression) -> Option<String> {
 fn size(object: &ObjectExpression) -> Option<(usize, usize)> {
     let number = |name: &str| {
         object.properties.iter().find_map(|property| match property {
-            ObjectPropertyKind::ObjectProperty(p) if p.key.static_name().as_ref().and_then(|n| n.as_str()) == Some(name) => {
+            ObjectPropertyKind::ObjectProperty(p)
+                if p.key.static_name().as_ref().and_then(|n| n.as_str()) == Some(name) =>
+            {
                 match unwrap(&p.value) {
                     Expression::NumericLiteral(n) if n.value >= 1.0 && n.value.fract() == 0.0 => Some(n.value as usize),
                     _ => None,
