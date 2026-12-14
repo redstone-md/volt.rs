@@ -1,7 +1,7 @@
 //! The HTTP client behind `fetch` in server code, with the `[server] fetch_allow` policy.
 
-use std::net::{IpAddr, SocketAddr};
-use std::sync::{Arc, OnceLock};
+use std::net::SocketAddr;
+use std::sync::Arc;
 use std::time::Duration;
 
 use bytes::Bytes;
@@ -13,6 +13,11 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::TcpStream;
 
 use crate::config::ServerConfig;
+
+mod net;
+
+pub(crate) use net::is_public;
+use net::{resolve, runtime, tls_config};
 
 /// Largest response body a server-side `fetch` reads.
 const MAX_BODY: usize = 32 * 1024 * 1024;
@@ -258,115 +263,5 @@ async fn connect(host: &str, port: u16, trusted: bool) -> Result<TcpStream, Stri
     }
     Err(last)
 }
-
-/// Whether an address is on the public internet: not loopback, private, link-local, shared or reserved.
-pub(crate) fn is_public(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(ip) => {
-            let [a, b, ..] = ip.octets();
-            !(ip.is_loopback()
-                || ip.is_private()
-                || ip.is_link_local()
-                || ip.is_unspecified()
-                || ip.is_broadcast()
-                || ip.is_multicast()
-                || ip.is_documentation()
-                || a == 0
-                || (a == 100 && (64..128).contains(&b))
-                || a >= 240)
-        }
-        IpAddr::V6(ip) => {
-            if let Some(v4) = ip.to_ipv4_mapped() {
-                return is_public(IpAddr::V4(v4));
-            }
-            let first = ip.segments()[0];
-            !(ip.is_loopback()
-                || ip.is_unspecified()
-                || ip.is_multicast()
-                || (first & 0xfe00) == 0xfc00
-                || (first & 0xffc0) == 0xfe80)
-        }
-    }
-}
-
-/// `location` resolved against the URL it was returned for.
-fn resolve(base: &Uri, location: &str) -> Result<Uri, String> {
-    if location.contains("://") {
-        return location.parse().map_err(|_| format!("invalid redirect location `{location}`"));
-    }
-    let scheme = base.scheme_str().unwrap_or("http");
-    let authority = base.authority().map(|a| a.as_str()).unwrap_or_default();
-    let target = if let Some(rest) = location.strip_prefix("//") {
-        format!("{scheme}://{rest}")
-    } else if location.starts_with('/') {
-        format!("{scheme}://{authority}{location}")
-    } else {
-        let dir = base.path().rsplit_once('/').map_or("", |(dir, _)| dir);
-        format!("{scheme}://{authority}{dir}/{location}")
-    };
-    target.parse().map_err(|_| format!("invalid redirect location `{location}`"))
-}
-
-fn tls_config() -> Result<Arc<rustls::ClientConfig>, String> {
-    static CONFIG: OnceLock<Result<Arc<rustls::ClientConfig>, String>> = OnceLock::new();
-    CONFIG
-        .get_or_init(|| {
-            use rustls_platform_verifier::BuilderVerifierExt;
-            let provider = Arc::new(rustls::crypto::ring::default_provider());
-            let config = rustls::ClientConfig::builder_with_provider(provider)
-                .with_safe_default_protocol_versions()
-                .and_then(|builder| builder.with_platform_verifier())
-                .map_err(|e| format!("cannot set up TLS: {e}"))?
-                .with_no_client_auth();
-            Ok(Arc::new(config))
-        })
-        .clone()
-}
-
-fn runtime() -> &'static tokio::runtime::Runtime {
-    static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
-    RUNTIME.get_or_init(|| {
-        tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(2)
-            .thread_name("volt-fetch")
-            .enable_all()
-            .build()
-            .expect("cannot start the fetch runtime")
-    })
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn applies_the_allow_list() {
-        let open = FetchOptions::default();
-        assert_eq!(open.permits("example.com", 443), Some(false));
-        let listed = FetchOptions { allow: vec!["*.example.com".into(), "localhost:4000".into()], ..open };
-        assert_eq!(listed.permits("api.example.com", 443), Some(true));
-        assert_eq!(listed.permits("example.com", 443), None);
-        assert_eq!(listed.permits("localhost", 4000), Some(true));
-        assert_eq!(listed.permits("localhost", 4001), None);
-        let any = FetchOptions { allow: vec!["*".into()], ..FetchOptions::default() };
-        assert_eq!(any.permits("10.0.0.1", 80), Some(true));
-    }
-
-    #[test]
-    fn recognizes_public_addresses() {
-        for private in ["127.0.0.1", "10.1.2.3", "192.168.0.1", "169.254.169.254", "100.64.0.1", "::1", "fd00::1"] {
-            assert!(!is_public(private.parse().unwrap()), "{private}");
-        }
-        for public in ["93.184.216.34", "2606:4700::1111"] {
-            assert!(is_public(public.parse().unwrap()), "{public}");
-        }
-    }
-
-    #[test]
-    fn resolves_redirects() {
-        let base: Uri = "https://a.test/x/y?q".parse().unwrap();
-        assert_eq!(resolve(&base, "/z").unwrap().to_string(), "https://a.test/z");
-        assert_eq!(resolve(&base, "z").unwrap().to_string(), "https://a.test/x/z");
-        assert_eq!(resolve(&base, "http://b.test/").unwrap().to_string(), "http://b.test/");
-    }
-}
+mod tests;

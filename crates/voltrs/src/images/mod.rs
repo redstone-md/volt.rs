@@ -1,20 +1,19 @@
 //! `/_volt/image`: on-demand resizing and format conversion for `<Image>`, with a disk cache.
 
 mod codec;
+mod flights;
 mod remote;
 
-use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
-use tokio::sync::{OwnedMutexGuard, Semaphore};
+use tokio::sync::Semaphore;
 
 pub use codec::{BlurPlaceholder, blur_placeholder};
 use codec::{Limits, Target, Transform};
+use flights::{Flights, write_atomic};
 use remote::Remote;
 
 use crate::assets::safe_join;
@@ -22,8 +21,6 @@ use crate::config::{Config, ImageConfig, RemoteUrl};
 use crate::error::{Error, Result};
 use crate::manifest::STATIC_PREFIX;
 use crate::response::Response;
-
-static WRITES: AtomicU64 = AtomicU64::new(0);
 
 /// The image optimizer: validates requests, fetches remote originals and caches every variant on disk.
 pub struct Images {
@@ -278,34 +275,6 @@ fn svg_refused() -> Error {
     Error::bad_request("SVG images are not optimized; set images.dangerously_allow_svg or use `unoptimized`")
 }
 
-/// Per-key locks that let one request produce a file while concurrent requests for it wait.
-#[derive(Default)]
-struct Flights(Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>);
-
-impl Flights {
-    async fn join(&self, key: String) -> Flight<'_> {
-        let lock = self.0.lock().unwrap_or_else(|e| e.into_inner()).entry(key.clone()).or_default().clone();
-        Flight { flights: self, key, guard: Some(lock.lock_owned().await) }
-    }
-}
-
-struct Flight<'a> {
-    flights: &'a Flights,
-    key: String,
-    guard: Option<OwnedMutexGuard<()>>,
-}
-
-impl Drop for Flight<'_> {
-    fn drop(&mut self) {
-        let mut map = self.flights.0.lock().unwrap_or_else(|e| e.into_inner());
-        drop(self.guard.take());
-        // Nobody else holds or waits for the lock once the map owns the only reference.
-        if map.get(&self.key).is_some_and(|lock| Arc::strong_count(lock) == 1) {
-            map.remove(&self.key);
-        }
-    }
-}
-
 /// A file name for `Content-Disposition`, restricted to characters that need no quoting.
 fn stem(raw: Option<&str>) -> String {
     let clean: String =
@@ -317,85 +286,5 @@ fn value(raw: &str) -> Result<HeaderValue> {
     HeaderValue::from_str(raw).map_err(|e| Error::internal(e.to_string()))
 }
 
-/// Concurrent requests may produce the same file, so each writes its own temp file and renames it into place.
-async fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
-    if let Some(dir) = path.parent() {
-        tokio::fs::create_dir_all(dir).await?;
-    }
-    let partial = path.with_extension(format!("{}.{}.tmp", std::process::id(), WRITES.fetch_add(1, Ordering::Relaxed)));
-    tokio::fs::write(&partial, bytes).await?;
-    tokio::fs::rename(&partial, path).await?;
-    Ok(())
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn images(formats: &[&str]) -> Images {
-        let mut config = Config::default();
-        config.images.formats = formats.iter().map(|f| (*f).to_owned()).collect();
-        Images::new(&config, Path::new("/nonexistent"), 1).unwrap()
-    }
-
-    fn accept(value: &str) -> HeaderMap {
-        let mut headers = HeaderMap::new();
-        headers.insert(header::ACCEPT, HeaderValue::from_str(value).unwrap());
-        headers
-    }
-
-    #[test]
-    fn negotiates_formats_in_configured_order() {
-        let both = images(&["image/avif", "image/webp"]);
-        assert_eq!(both.negotiate(&accept("image/avif,image/webp,*/*")), Target::Avif);
-        assert_eq!(both.negotiate(&accept("image/webp,*/*")), Target::WebP);
-        assert_eq!(both.negotiate(&accept("image/avif;q=0, image/webp")), Target::WebP);
-        assert_eq!(both.negotiate(&accept("*/*")), Target::Source);
-        assert_eq!(both.negotiate(&HeaderMap::new()), Target::Source);
-        assert_eq!(images(&["image/webp"]).negotiate(&accept("image/avif,image/webp")), Target::WebP);
-        assert_eq!(images(&[]).negotiate(&accept("image/avif,image/webp")), Target::Source);
-    }
-
-    #[test]
-    fn keys_variants_by_policy() {
-        let open = images(&["image/webp"]);
-        let request = Request { source: Source::Local("/a.svg".into()), width: 64, quality: 75 };
-        let key =
-            |images: &Images| images.variant_key(Path::new("/a.svg"), SystemTime::UNIX_EPOCH, &request, Target::WebP);
-        let mut config = Config::default();
-        config.images.dangerously_allow_svg = true;
-        let svg = Images::new(&config, Path::new("/nonexistent"), 1).unwrap();
-        assert_ne!(key(&open), key(&svg));
-        assert_eq!(key(&open), key(&images(&["image/webp"])));
-    }
-
-    #[test]
-    fn accepts_only_explicit_types() {
-        assert!(accepts(&accept("image/avif,image/webp"), "image/avif"));
-        assert!(!accepts(&accept("image/webp,image/*,*/*"), "image/avif"));
-        assert!(!accepts(&accept("image/avif;q=0"), "image/avif"));
-    }
-
-    #[tokio::test]
-    async fn flights_wait_for_each_other_and_clean_up() {
-        let flights = Flights::default();
-        let first = flights.join("a".into()).await;
-        drop(flights.join("b".into()).await);
-        assert!(tokio::time::timeout(Duration::from_millis(50), flights.join("a".into())).await.is_err());
-        drop(first);
-        drop(flights.join("a".into()).await);
-        assert!(flights.0.lock().unwrap().is_empty());
-    }
-
-    #[test]
-    fn validates_requests() {
-        let images = images(&["image/webp"]);
-        assert!(images.parse("url=%2Fa.png&w=100").is_err());
-        assert!(images.parse("url=%2F%2Fevil.dev%2Fa.png&w=64").is_err());
-        assert!(images.parse("url=https%3A%2F%2Fcdn.example.com%2Fa.png&w=64").is_err());
-        assert!(images.parse("url=%2Fa.png&w=64&q=0").is_err());
-        assert!(images.parse("url=%2Fa.png&w=64&q=61").is_err());
-        assert_eq!(stem(Some("my photo\"; x")), "myphotox");
-        assert_eq!(stem(None), "image");
-    }
-}
+mod tests;
