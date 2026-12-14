@@ -8,6 +8,7 @@
 
 use std::ffi::{CStr, CString};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use rquickjs::{Ctx, qjs};
@@ -35,7 +36,9 @@ impl BytecodeCache {
         let source = std::fs::read_to_string(bundle)
             .map_err(|e| CompileError::Read(format!("cannot read server bundle {}: {e}", bundle.display())))?;
         let key = fingerprint(&source);
-        let bytes: Arc<[u8]> = match read_file(&file_of(bundle), key) {
+        // A damaged file that still carries the right header is recompiled rather than failing every worker.
+        let stored = read_file(&file_of(bundle), key).filter(|bytes| readable(ctx, bytes));
+        let bytes: Arc<[u8]> = match stored {
             Some(bytes) => bytes.into(),
             None => {
                 let bytes = compile(ctx, &source, &bundle.display().to_string()).map_err(CompileError::Js)?;
@@ -80,9 +83,12 @@ fn read_file(path: &Path, key: u64) -> Option<Vec<u8>> {
 }
 
 /// Writes through a temporary file so a concurrent reader never sees half a file; a read-only directory
-/// only costs the next start a compile.
+/// only costs the next start a compile. The temporary name is unique per write, so workers of one process
+/// that compile at the same time never write into the same file.
 fn write_file(path: &Path, key: u64, bytes: &[u8]) {
-    let temporary = path.with_extension(format!("qbc.{}", std::process::id()));
+    static WRITES: AtomicU64 = AtomicU64::new(0);
+    let write = WRITES.fetch_add(1, Ordering::Relaxed);
+    let temporary = path.with_extension(format!("qbc.{}.{write}", std::process::id()));
     let mut content = Vec::with_capacity(bytes.len() + 12);
     content.extend_from_slice(MAGIC);
     content.extend_from_slice(&key.to_le_bytes());
@@ -150,6 +156,22 @@ fn compile<'js>(ctx: &Ctx<'js>, source: &str, filename: &str) -> rquickjs::Resul
     }
 }
 
+/// Whether `bytes` deserialize as bytecode in `ctx`, without running them.
+fn readable<'js>(ctx: &Ctx<'js>, bytes: &[u8]) -> bool {
+    let raw = ctx.as_raw().as_ptr();
+    // SAFETY: `raw` is the live context of `ctx`; the function read here is freed without being evaluated, and a
+    // pending exception from a failed read is cleared so the compile that follows starts clean.
+    unsafe {
+        let function = qjs::JS_ReadObject(raw, bytes.as_ptr(), bytes.len() as _, qjs::JS_READ_OBJ_BYTECODE as i32);
+        if qjs::JS_IsException(function) {
+            qjs::JS_FreeValue(raw, qjs::JS_GetException(raw));
+            return false;
+        }
+        qjs::JS_FreeValue(raw, function);
+        true
+    }
+}
+
 /// Evaluates bytecode written by [`compile`] in the global scope of `ctx`.
 pub(super) fn run<'js>(ctx: &Ctx<'js>, bytes: &[u8]) -> rquickjs::Result<()> {
     let raw = ctx.as_raw().as_ptr();
@@ -180,6 +202,25 @@ mod tests {
         write_file(&file, key, &[1, 2, 3]);
         assert_eq!(read_file(&file, key), Some(vec![1, 2, 3]));
         assert_eq!(read_file(&file, fingerprint("let a = 2;")), None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn recompiles_a_damaged_file_with_a_valid_header() {
+        let dir = std::env::temp_dir().join(format!("volt-qbc-bad-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bundle = dir.join("server-2.js");
+        let source = "globalThis.answer = 42;";
+        std::fs::write(&bundle, source).unwrap();
+        write_file(&file_of(&bundle), fingerprint(source), &[0xff; 16]);
+        let runtime = rquickjs::Runtime::new().unwrap();
+        let context = rquickjs::Context::full(&runtime).unwrap();
+        context.with(|ctx| {
+            let bytes = BytecodeCache::default().get_or_compile(&ctx, 1, &bundle).ok().unwrap();
+            run(&ctx, &bytes).unwrap();
+            assert_eq!(ctx.globals().get::<_, i32>("answer").unwrap(), 42);
+        });
+        assert!(read_file(&file_of(&bundle), fingerprint(source)).is_some_and(|bytes| bytes != [0xff; 16]));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
