@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.5
 
 - Experimental React Server Components behind `[build] rsc = true`. App Router pages, layouts and segment files render on the server only and may be `async`, read `headers()` and `cookies()` and throw `notFound()`; only `'use client'` modules and their imports reach the browser. `volt build` adds a Server Components bundle built with the `react-server` condition, evaluated in the same QuickJS worker before the server bundle; the page's Flight payload is turned into HTML there and inlined for hydration, and client navigations fetch it from `/_volt/data`. Layouts keep their client state across navigations, and `error.tsx` Client Components catch Server Component errors. Needs `react-server-dom-webpack` in the version of `react`. Server Actions and streaming of Server Components are not supported yet; see `docs/server-components.md`.
 - `ImageResponse` from `next/og` and `volt-rs/og` draws JSX as a PNG, JPEG or WebP image with takumi, on a thread of its own: a 1200×630 PNG takes about 10 ms, and a server drawing 100 cards a second stays under 44 MB of RSS. Metadata images can be scripts (`opengraph-image.tsx`, `twitter-image.tsx`, `icon.tsx`, `apple-icon.tsx`), served without their extension and linked from the head with their literal `alt`, `size` and `contentType` exports. Remote images in the tree go through the server's `fetch` allowlist, and text falls back to the built-in Geist font. Drawing needs the `og` cargo feature of `voltrs`, which prebuilt `volt` binaries include.
