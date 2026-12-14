@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Server actions behind a TLS proxy refuse an `Origin` with another scheme than `X-Forwarded-Proto` (`http://` for an `https://` site). The loader of a localized `force-static` page runs with the page's locale instead of the default one. Query keys such as `toString` no longer pick up inherited properties in client `searchParams`. A failed prefetch no longer drops a newer cached request for the same route, and route chunk names cannot collide when one route's name ends in another's number.
 - Source files over 300 lines are split into focused modules: the request server, the script engine, the bundler, document assembly, the request context, the client router and the server render protocol. The polyfill and `Intl` scripts of the SSR runtime are kept as numbered fragments that share one function scope, joined at compile time, and `scripts/intl-check.mjs` reads them the same way. Behavior is unchanged.
 - Cache tags: a loader calls `ctx.cache_tag("posts")` to tag the page it renders, and `ctx.revalidate_tag("posts")` or `voltrs::revalidate_tag("posts")` purges every cached page with that tag, prerendered ones included. Like `revalidateTag` in Next.js, the action also tells the client to drop its route data.
 - `generateSitemaps` in `app/sitemap.ts` splits the sitemap into `/sitemap/<id>.xml` parts, with the id passed as a promise as in Next.js 16. `/sitemap.xml` becomes a sitemap index of the parts, `#[sitemap]` providers get their own part at `/sitemap-providers.xml`, unknown ids answer 404, and `volt export` writes every part.

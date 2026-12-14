@@ -89,7 +89,10 @@ pub(super) fn same_origin(ctx: &Ctx) -> bool {
         return true;
     };
     let host = ctx.header("x-forwarded-host").or_else(|| ctx.header("host")).unwrap_or_default();
-    origin.split_once("://").map(|(_, rest)| rest) == Some(host)
+    let Some((scheme, rest)) = origin.split_once("://") else { return false };
+    // Behind a TLS proxy, a page served over plain HTTP on the same host is another origin.
+    let proto = ctx.header("x-forwarded-proto").and_then(|p| p.split(',').next()).map(str::trim);
+    rest == host && proto.is_none_or(|proto| proto.eq_ignore_ascii_case(scheme))
 }
 
 /// Next.js-style search params: repeated keys become arrays.
@@ -103,4 +106,28 @@ pub(super) fn search_params(search: &str) -> Value {
         map.insert(key, value);
     }
     Value::Object(map)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ctx(headers: &[(&str, &str)]) -> Ctx {
+        let mut request = http::Request::builder().method("POST").uri("/_volt/action/save");
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
+        Ctx::from_request(request.body(Bytes::new()).unwrap(), crate::context::State::default())
+    }
+
+    #[test]
+    fn checks_the_origin_of_actions() {
+        assert!(same_origin(&ctx(&[("host", "a.com")])));
+        assert!(same_origin(&ctx(&[("host", "a.com"), ("origin", "https://a.com")])));
+        assert!(!same_origin(&ctx(&[("host", "a.com"), ("origin", "https://b.com")])));
+        assert!(!same_origin(&ctx(&[("host", "a.com"), ("origin", "null")])));
+        let tls = [("host", "a.com"), ("x-forwarded-proto", "https")];
+        assert!(same_origin(&ctx(&[tls[0], tls[1], ("origin", "https://a.com")])));
+        assert!(!same_origin(&ctx(&[tls[0], tls[1], ("origin", "http://a.com")])));
+    }
 }

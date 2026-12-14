@@ -113,7 +113,8 @@ impl<'a> Bundle<'a> {
         };
         let own = name(&self.routes[index].id);
         let taken = self.routes[..index].iter().any(|r| name(&r.id) == own);
-        if taken { format!("volt:route/{own}-{index}") } else { format!("volt:route/{own}") }
+        // Names never contain `_`, so a numbered key cannot collide with another route's name.
+        if taken { format!("volt:route/{own}_{index}") } else { format!("volt:route/{own}") }
     }
 
     /// Imports only the default export, so tree-shaking drops server-only data functions from browser chunks.

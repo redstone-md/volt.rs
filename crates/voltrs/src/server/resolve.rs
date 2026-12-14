@@ -84,7 +84,8 @@ impl Server {
         let request = ctx;
         let synthetic;
         let ctx = if entry.force_static {
-            synthetic = self.synthetic(pathname);
+            // `pathname` has lost its locale prefix: the loader keeps the request's locale.
+            synthetic = self.synthetic(pathname).with_locale(request.locale());
             &synthetic
         } else {
             ctx

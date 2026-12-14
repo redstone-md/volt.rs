@@ -90,7 +90,7 @@ export const pathOf = (url) => url.pathname + url.search + url.hash;
 export function searchParams(search) {
   const out = {};
   for (const [key, value] of new URLSearchParams(search)) {
-    out[key] = key in out ? [].concat(out[key], value) : value;
+    out[key] = Object.hasOwn(out, key) ? [].concat(out[key], value) : value;
   }
   return out;
 }

@@ -33,7 +33,8 @@ export function useRouteData(routes, shells, exported, current) {
           return state.retain ? { state } : createView(routes, state);
         });
       cache.current.set(key, { promise, at: Date.now() });
-      promise.catch(() => cache.current.delete(key));
+      // A newer request for the same key may have replaced this one by the time it fails.
+      promise.catch(() => cache.current.get(key)?.promise === promise && cache.current.delete(key));
       return promise;
     },
     [routes, exported],
