@@ -217,6 +217,7 @@ impl Server {
             locale: self.config.default_locale().to_owned(),
             export: crate::config::is_export(),
             slots: BTreeMap::new(),
+            flight: None,
             retain: false,
             tags: Vec::new(),
             request: None,

@@ -1,3 +1,4 @@
+"use client";
 import { useActionState as useReactActionState, useCallback, useContext, useMemo, useState, useTransition } from "react";
 import { endpoint, localizeHref, withBase } from "./internal/config.js";
 import { ActionError } from "./internal/errors.js";

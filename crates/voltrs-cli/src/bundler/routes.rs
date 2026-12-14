@@ -177,7 +177,14 @@ impl<'a> Bundle<'a> {
             .routes
             .iter()
             .enumerate()
-            .map(|(i, route)| (self.route_key(i), self.route_module(route, client, true)))
+            .map(|(i, route)| {
+                let module = if self.rsc.is_some() && !route.is_pages() {
+                    self.route_shape(route, !client)
+                } else {
+                    self.route_module(route, client, true)
+                };
+                (self.route_key(i), module)
+            })
             .collect();
         let lazy: Vec<String> = self
             .routes
@@ -187,7 +194,7 @@ impl<'a> Bundle<'a> {
             .collect();
         let mut shells = Vec::new();
         for (index, route) in self.routes.iter().enumerate() {
-            if client && !route.is_pages() && route.segments.iter().any(|s| s.loading.is_some()) {
+            if client && self.rsc.is_none() && !route.is_pages() && route.segments.iter().any(|s| s.loading.is_some()) {
                 modules.insert(self.shell_key(index), self.route_module(route, client, false));
                 shells.push(format!("  {:?}: () => import({:?}),", route.id, self.shell_key(index)));
             }
@@ -202,8 +209,9 @@ impl<'a> Bundle<'a> {
         modules.insert(
             CLIENT_ENTRY.into(),
             format!(
-                "{}import {{ boot }} from \"volt-rs/internal/client\";\nboot({{\n{}\n}}, {{\n{}\n}});\n",
+                "{}{}import {{ boot }} from \"volt-rs/internal/client\";\nboot({{\n{}\n}}, {{\n{}\n}});\n",
                 if refresh { format!("import {REFRESH_ENTRY:?};\n") } else { String::new() },
+                self.client_registry(true),
                 lazy.join("\n"),
                 shells.join("\n")
             ),
@@ -225,7 +233,8 @@ impl<'a> Bundle<'a> {
         modules.insert(
             SERVER_ENTRY.into(),
             format!(
-                "import {{ createServer }} from \"volt-rs/internal/server\";\n{}\n{document_import}{metadata_imports}{script_imports}createServer({{\n{}\n}}, {{ document: {document}, metadata: {{ {} }}, {scripts} }});\n",
+                "{}import {{ createServer }} from \"volt-rs/internal/server\";\n{}\n{document_import}{metadata_imports}{script_imports}createServer({{\n{}\n}}, {{ document: {document}, metadata: {{ {} }}, {scripts} }});\n",
+                self.client_registry(false),
                 imports.join("\n"),
                 table.join("\n"),
                 metadata.join(", ")

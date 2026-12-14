@@ -59,6 +59,9 @@ pub struct PageState {
     /// What each parallel route slot renders, keyed by slot directory (`/dashboard/@team`).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub slots: BTreeMap<String, SlotState>,
+    /// With `[build] rsc = true`, the Flight payload of an App Router page for a client navigation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flight: Option<String>,
     /// Set on a client navigation that only changes slots: the client keeps its current page.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub retain: bool,

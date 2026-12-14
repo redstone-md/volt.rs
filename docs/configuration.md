@@ -33,6 +33,7 @@ define = { "__API_VERSION__" = "\"2\"" }
 base_path = "/docs"               # serve the app under a path prefix
 trailing_slash = false            # true: /about/ is canonical, the other form redirects with 308
 export_dir = "out"                # output of `volt export`, a relative path inside the project
+rsc = false                       # experimental: App Router pages as React Server Components
 
 [seo]
 sitemap = true

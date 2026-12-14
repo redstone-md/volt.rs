@@ -28,6 +28,7 @@ fn preloads_fonts() {
         locale: "en".into(),
         export: false,
         slots: BTreeMap::new(),
+        flight: None,
         retain: false,
         tags: Vec::new(),
         request: None,

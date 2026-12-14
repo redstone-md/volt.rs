@@ -6,6 +6,9 @@ export const RouterContext = createContext(null);
 /** Segments below the nearest layout, for `useSelectedLayoutSegment(s)`. */
 export const LayoutSegmentContext = createContext(null);
 
+/** With `[build] rsc = true`: what renders where a Server Component layout or template puts its `children`. */
+export const OutletContext = createContext(null);
+
 /** Registers `useServerInsertedHTML` callbacks; only provided while rendering on the server. */
 export const ServerInsertedHTMLContext = createContext(null);
 

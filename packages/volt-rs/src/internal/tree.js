@@ -1,7 +1,9 @@
 // The React tree of a view: layouts, boundaries, templates and parallel route slots around the page.
-import { Component, Fragment, Suspense, createElement as h, useContext, useMemo, use } from "react";
-import { LayoutSegmentContext, RouterContext } from "./contexts.js";
-import { ACCESS_FIELDS, accessStatus, isNotFound, readRedirect } from "./errors.js";
+import { Fragment, Suspense, createElement as h, useContext, useMemo, use } from "react";
+import { AccessBoundary, ErrorBoundary, GlobalErrorBoundary } from "./boundaries.js";
+import { LayoutSegmentContext, OutletContext, RouterContext } from "./contexts.js";
+import { ACCESS_FIELDS } from "./errors.js";
+import { flightEnabled, flightView } from "./flight.js";
 import { kindOf } from "./match.js";
 import { LocaleAlternates, Metadata, resolveMetadata } from "./metadata.js";
 import { ERROR_ROUTE, NOT_FOUND_ROUTE, pagesRouter, toProps } from "./pages.js";
@@ -30,87 +32,16 @@ async function loadRoute(routes, id) {
 /** Loads route modules and resolves metadata for a page state. */
 export async function createView(routes, state) {
   const route = await loadRoute(routes, state.route);
+  if (kindOf(route) === "app" && flightEnabled()) return flightView(route, state);
   const resolve = kindOf(route) === "app" && !state.globalError;
   const metadata = resolve ? await resolveMetadata(route, pageProps(state), state.site, state) : null;
   return { route, state, metadata };
-}
-
-/**
- * Catches errors until `resetKey` changes. Boundaries are reset this way rather than remounted with a `key`,
- * which would also remount the layouts nested inside them on every navigation.
- */
-class Boundary extends Component {
-  constructor(props) {
-    super(props);
-    this.state = { error: null, key: props.resetKey };
-  }
-  static getDerivedStateFromError(error) {
-    return { error };
-  }
-  static getDerivedStateFromProps(props, state) {
-    return props.resetKey === state.key ? null : { error: null, key: props.resetKey };
-  }
-}
-
-class ErrorBoundary extends Boundary {
-  render() {
-    const { error } = this.state;
-    if (!error) return this.props.children;
-    if (accessStatus(error) !== null || readRedirect(error)) throw error;
-    return h(this.props.fallback, { error, reset: () => this.setState({ error: null }) });
-  }
-}
-
-/** Renders a segment's `not-found`, `forbidden` or `unauthorized` file for the matching status. */
-class AccessBoundary extends Boundary {
-  render() {
-    const { error } = this.state;
-    // `forced`: the server already resolved the error to this boundary.
-    if (this.props.forced) return h(this.props.fallback);
-    if (!error) return this.props.children;
-    if (accessStatus(error) !== this.props.status) throw error;
-    return h(this.props.fallback);
-  }
 }
 
 /** The segment whose access fallback the server rendered: `{ status, index }`, else `null`. */
 function accessOf(state) {
   if (state.access) return state.access;
   return state.notFound == null ? null : { status: 404, index: state.notFound };
-}
-
-export class RootBoundary extends Component {
-  constructor(props) {
-    super(props);
-    this.state = { error: null };
-  }
-  static getDerivedStateFromError(error) {
-    return { error };
-  }
-  componentDidCatch(error) {
-    const redirect = readRedirect(error);
-    if (redirect) this.props.onRedirect(redirect);
-    else if (isNotFound(error)) this.props.onNotFound();
-    // Under `volt dev` the error shows in the overlay and the boundary stays mounted, so Fast Refresh can
-    // render the fixed tree again; rethrown, it would unmount the root.
-    else if (process.env.NODE_ENV === "production" || !window.__VOLT_REFRESH__) throw error;
-  }
-  componentDidUpdate(previous) {
-    if (previous.view !== this.props.view && this.state.error) this.setState({ error: null });
-  }
-  render() {
-    return this.state.error ? null : this.props.children;
-  }
-}
-
-/** `global-error.tsx` around the root layout: it replaces the whole document until the next navigation. */
-class GlobalErrorBoundary extends Boundary {
-  render() {
-    const { error } = this.state;
-    if (!error) return this.props.children;
-    if (accessStatus(error) !== null || readRedirect(error)) throw error;
-    return h(this.props.fallback, { error, reset: () => this.setState({ error: null }) });
-  }
 }
 
 function dynamicName(name) {
@@ -146,13 +77,16 @@ export function Tree({ view }) {
 }
 
 function AppTree({ view }) {
-  const { route, state, metadata } = view;
-  const Page = component(route.page);
-  const GlobalError = route.globalError && component(route.globalError);
+  const { route, state, metadata, rsc } = view;
+  // With Server Components, the payload holds the rendered page and segment files, and the error components.
+  const Page = rsc ? rsc.page : component(route.page);
+  const GlobalError = rsc ? rsc.globalError : route.globalError && component(route.globalError);
   const props = useMemo(() => pageProps(state), [state]);
   if (state.globalError && GlobalError) return h(GlobalError, { error: state.error, reset: () => location.reload() });
-  const node = state.route === ERROR_ROUTE ? h(Page, { error: state.error, reset: () => location.reload() }) : h(Page, props);
+  const failed = state.route === ERROR_ROUTE;
+  const node = failed ? h(Page, { error: state.error, reset: () => location.reload() }) : rsc ? Page : h(Page, props);
   const tree = wrap(route.segments, node, {
+    rsc: rsc?.segments,
     state,
     params: props.params,
     values: state.params,
@@ -169,29 +103,42 @@ function AppTree({ view }) {
  * route slots as props next to `children`. Boundaries reset when `resetKey` changes; `path` and `values` (the
  * page's directories and raw params) key templates and the subtrees below layouts.
  */
-function wrap(segments, node, { state, params, values, path, resetKey, access, metadata }) {
+function wrap(segments, node, { rsc, state, params, values, path, resetKey, access, metadata }) {
   // Depth of the next layout down (or of the page), whose subtree is keyed by the segments in between.
   let inner = path?.length ?? 0;
   for (let i = segments.length - 1; i >= 0; i--) {
     const segment = segments[i];
+    const rendered = rsc?.[i];
     const depth = segment.path?.length ?? 0;
     const below = segmentsBelow({ path }, depth, values);
     for (const [status, field] of Object.entries(ACCESS_FIELDS)) {
       if (!segment[field]) continue;
       const forced = access?.index === i && access.status === Number(status);
-      node = h(AccessBoundary, { resetKey, status: Number(status), fallback: component(segment[field]), forced }, node);
+      const fallback = rendered ? { node: rendered[field] } : { fallback: component(segment[field]) };
+      node = h(AccessBoundary, { resetKey, status: Number(status), forced, ...fallback }, node);
     }
-    if (segment.loading) node = h(Suspense, { fallback: h(component(segment.loading)) }, node);
-    if (segment.error) node = h(ErrorBoundary, { resetKey, fallback: component(segment.error) }, node);
+    if (segment.loading) {
+      node = h(Suspense, { fallback: rendered ? rendered.loading : h(component(segment.loading)) }, node);
+    }
+    if (segment.error) {
+      node = h(ErrorBoundary, { resetKey, fallback: rendered ? rendered.error : component(segment.error) }, node);
+    }
     // As in Next.js, a template remounts when the segment right below it changes.
-    if (segment.template) node = h(component(segment.template), { key: below[0] ?? "" }, node);
+    if (segment.template) {
+      const key = below[0] ?? "";
+      node = rendered
+        ? h(OutletContext.Provider, { key, value: node }, rendered.template)
+        : h(component(segment.template), { key }, node);
+    }
     if (i === 0 && metadata !== undefined) node = h(Fragment, null, h(Metadata, { metadata }), node);
     if (segment.layout) {
       // As in Next.js, the subtree below a layout remounts when one of its segments changes (`/items/1` to
       // `/items/2`), while the layout itself stays mounted.
       const key = segmentsBelow({ path: (path ?? []).slice(0, inner) }, depth, values).join("/");
       node = h(Fragment, { key }, node);
-      const layout = h(component(segment.layout), { params, ...slotProps(segment, state, params) }, node);
+      const layout = rendered
+        ? h(OutletContext.Provider, { value: node }, rendered.layout)
+        : h(component(segment.layout), { params, ...slotProps(segment, state, params) }, node);
       node = h(LayoutSegmentContext.Provider, { value: below }, layout);
       inner = depth;
     }
