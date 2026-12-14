@@ -52,7 +52,10 @@ impl<'a> Pipeline<'a> {
         let media = Media::new(self.project.static_dir().join("media"), self.project.config.static_prefix());
         let styles = Arc::new(Styles::new(self.project, media.clone())?);
         let fonts = Arc::new(Fonts::new(media.clone(), self.project.cache_dir()));
-        let bundle = Bundle::new(self.project, &routes, self.dev, Assets { media, styles: styles.clone(), fonts })?;
+        let mut bundle = Bundle::new(self.project, &routes, self.dev, Assets { media, styles: styles.clone(), fonts })?;
+        if self.project.config.build.rsc {
+            bundle.build_rsc().await?;
+        }
         let (server, client) = tokio::join!(bundle.server(), bundle.client());
         let (server, client) = (server?, client?);
         let css = Css::new(self.project, &styles, !self.dev).build(&server.css)?;

@@ -132,6 +132,7 @@ export default function Home({ data }: PageProps<"/">) {
 - [Data: loaders, actions, API routes, route handlers](https://github.com/redstone-md/volt.rs/blob/main/docs/data.md)
 - [Metadata and SEO](https://github.com/redstone-md/volt.rs/blob/main/docs/metadata-seo.md)
 - [Styling and assets](https://github.com/redstone-md/volt.rs/blob/main/docs/styling.md)
+- [React Server Components (experimental)](https://github.com/redstone-md/volt.rs/blob/main/docs/server-components.md)
 - [Static generation, ISR and export](https://github.com/redstone-md/volt.rs/blob/main/docs/static-generation.md)
 - [Internationalized routing](https://github.com/redstone-md/volt.rs/blob/main/docs/i18n.md)
 - [Configuration](https://github.com/redstone-md/volt.rs/blob/main/docs/configuration.md)
@@ -143,7 +144,7 @@ export default function Home({ data }: PageProps<"/">) {
 
 ## Status
 
-volt.rs is at 0.0.4. The core is usable: routing (App Router and Pages Router), SSR with streaming, hydration, navigation, actions, metadata, styling, static generation and builds are covered by end-to-end tests. Not there yet: React Server Components. See [CHANGELOG.md](https://github.com/redstone-md/volt.rs/blob/main/CHANGELOG.md).
+volt.rs is at 0.0.4. The core is usable: routing (App Router and Pages Router), SSR with streaming, hydration, navigation, actions, metadata, styling, static generation and builds are covered by end-to-end tests. React Server Components are experimental behind `[build] rsc = true`, without Server Actions yet. See [CHANGELOG.md](https://github.com/redstone-md/volt.rs/blob/main/CHANGELOG.md).
 
 ## Contributing
 

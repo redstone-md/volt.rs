@@ -7,6 +7,8 @@ import { App, createView, isPagesView } from "./router.js";
 export async function boot(routes, shells = {}) {
   const script = document.getElementById("__VOLT_DATA__");
   const state = JSON.parse(script.textContent);
+  // The Server Components payload of the page, inlined by the server with `[build] rsc = true`.
+  if (window.__VOLT_FLIGHT__ != null) state.flight = window.__VOLT_FLIGHT__;
   const initial = await createView(routes, state);
   // Pages Router trees render inside `<Main />`; App Router trees own the whole document, whatever ids they use.
   const container = document.getElementById(isPagesView(initial) ? "__next" : "__volt") ?? document;

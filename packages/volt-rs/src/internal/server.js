@@ -1,7 +1,9 @@
 import { configs, handle, middleware } from "./handlers.js";
 import { afterRegister, instrument } from "./instrumentation.js";
+import { flightEnabled, renderFlight } from "./flight.js";
 import { resolveProps, staticPaths } from "./pages.js";
 import { isPages, loadRoute, respond } from "./render.js";
+import { createRequest, finish, runWithRequest } from "./request.js";
 
 /** The page module followed by its layouts, innermost first. */
 const modules = (route) => [route.page, ...route.segments.map((segment) => segment.layout).reverse()].filter(Boolean);
@@ -112,10 +114,18 @@ export function createServer(routes, options = {}) {
     middleware: afterRegister((payload, sink) => middleware(options.middleware ?? {}, payload, sink)),
     /** `dynamic`, `revalidate` and the methods of every route handler, for `volt build`. */
     handlers: () => JSON.stringify(configs(options.handlers ?? {})),
-    /** Pages Router props for a client navigation (`/_volt/data`). */
+    /**
+     * Pages Router props for a client navigation (`/_volt/data`); with Server Components, the Flight payload
+     * of an App Router page.
+     */
     async props(payload) {
-      const state = JSON.parse(payload);
+      const { request: incoming, ...state } = JSON.parse(payload);
       const route = await loadRoute(routes, state.route);
+      if (!isPages(route) && flightEnabled()) {
+        const request = createRequest(incoming?.headers);
+        const flight = await runWithRequest(request, () => renderFlight(route, state)).finally(() => finish(request));
+        return JSON.stringify({ data: state.data, flight });
+      }
       if (!isPages(route)) return JSON.stringify({ data: state.data });
       const result = await resolveProps(route, state);
       if (result.notFound) return JSON.stringify({ notFound: true });

@@ -134,6 +134,7 @@ export default function Home({ data }: PageProps<"/">) {
 - [Данные: загрузчики, actions, API-маршруты, route handlers](https://github.com/redstone-md/volt.rs/blob/main/docs/data.md)
 - [Метаданные и SEO](https://github.com/redstone-md/volt.rs/blob/main/docs/metadata-seo.md)
 - [Стили и ассеты](https://github.com/redstone-md/volt.rs/blob/main/docs/styling.md)
+- [React Server Components (экспериментально)](https://github.com/redstone-md/volt.rs/blob/main/docs/server-components.md)
 - [Статическая генерация, ISR и экспорт](https://github.com/redstone-md/volt.rs/blob/main/docs/static-generation.md)
 - [Интернационализированная маршрутизация](https://github.com/redstone-md/volt.rs/blob/main/docs/i18n.md)
 - [Конфигурация](https://github.com/redstone-md/volt.rs/blob/main/docs/configuration.md)
@@ -145,7 +146,7 @@ export default function Home({ data }: PageProps<"/">) {
 
 ## Статус
 
-volt.rs на версии 0.0.4. Ядро готово к использованию: маршрутизация (App Router и Pages Router), SSR с потоковой отдачей, гидрация, навигация, actions, метаданные, стили, статическая генерация и сборка покрыты end-to-end-тестами. Пока нет React Server Components. См. [CHANGELOG.md](https://github.com/redstone-md/volt.rs/blob/main/CHANGELOG.md).
+volt.rs на версии 0.0.4. Ядро готово к использованию: маршрутизация (App Router и Pages Router), SSR с потоковой отдачей, гидрация, навигация, actions, метаданные, стили, статическая генерация и сборка покрыты end-to-end-тестами. React Server Components доступны экспериментально через `[build] rsc = true`, пока без Server Actions. См. [CHANGELOG.md](https://github.com/redstone-md/volt.rs/blob/main/CHANGELOG.md).
 
 ## Как внести вклад
 

@@ -1,3 +1,4 @@
+"use client";
 import { createElement as h, useEffect } from "react";
 
 const loaded = new Set();

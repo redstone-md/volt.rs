@@ -78,6 +78,9 @@ pub struct BuildConfig {
     pub trailing_slash: bool,
     /// Output directory of `volt export`, relative to the project root.
     pub export_dir: String,
+    /// Experimental: App Router pages render as React Server Components, and only `'use client'` modules
+    /// reach the browser.
+    pub rsc: bool,
 }
 
 impl Default for BuildConfig {
@@ -91,6 +94,7 @@ impl Default for BuildConfig {
             base_path: String::new(),
             trailing_slash: false,
             export_dir: "out".into(),
+            rsc: false,
         }
     }
 }

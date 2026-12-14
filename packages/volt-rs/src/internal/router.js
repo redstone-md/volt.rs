@@ -18,7 +18,8 @@ import {
 import { findRoute, isPagesView, kindOf } from "./match.js";
 import { ERROR_ROUTE, NOT_FOUND_ROUTE } from "./pages.js";
 import { useRouteData } from "./route-data.js";
-import { RootBoundary, Tree, createView } from "./tree.js";
+import { RootBoundary } from "./boundaries.js";
+import { Tree, createView } from "./tree.js";
 
 export { ERROR_ROUTE, NOT_FOUND_ROUTE };
 export {
