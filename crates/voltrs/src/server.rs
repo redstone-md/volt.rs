@@ -1071,6 +1071,7 @@ impl Server {
         }
         let source = self.seo_source(path);
         let id = seo::sitemap_id(path);
+        let id = id.as_deref();
         let output = match source {
             Some(route) => match self.metadata_route(route, id).await {
                 Ok(output) => Some(output),
@@ -1088,7 +1089,8 @@ impl Server {
             }
             None => ctx,
         };
-        let (value, ids) = output.map_or((None, None), |o| (Some(o.value), o.ids));
+        // An empty `generateSitemaps` result serves one ordinary sitemap, so `#[sitemap]` providers stay listed.
+        let (value, ids) = output.map_or((None, None), |o| (Some(o.value), o.ids.filter(|ids| !ids.is_empty())));
         let response = match path {
             "/sitemap.xml" if ids.is_some() => Ok(Response::with_type(
                 StatusCode::OK,
@@ -1104,6 +1106,9 @@ impl Server {
                 _ => return Some(Ok((Response::text("Not Found").status(StatusCode::NOT_FOUND), None))),
             }
             .map(|entries| {
+                if entries.len() > seo::SITEMAP_LIMIT {
+                    log::warn(&format!("{path} lists {} URLs, over the sitemap limit of 50,000", entries.len()));
+                }
                 Response::with_type(StatusCode::OK, "application/xml", seo::sitemap(&self.config, &entries))
             }),
             "/llms.txt" if let Some(ids) = ids => self
@@ -1361,16 +1366,21 @@ impl Server {
     pub(crate) async fn generated_files(&self) -> Vec<(String, Bytes)> {
         let ctx = self.synthetic("/");
         let mut files = Vec::new();
-        let mut names: Vec<String> =
-            ["/robots.txt", "/sitemap.xml", "/llms.txt", "/manifest.webmanifest"].map(str::to_owned).into();
+        // Each file's request path and its name on disk: split sitemap ids are percent-encoded in the URL only.
+        let mut names: Vec<(String, String)> = ["/robots.txt", "/sitemap.xml", "/llms.txt", "/manifest.webmanifest"]
+            .map(|path| (path.to_owned(), path[1..].to_owned()))
+            .into();
         if self.seo_source("/sitemap.xml").is_some()
             && let Ok(MetadataOutput { ids: Some(ids), .. }) = self.metadata_route(MetadataRoute::Sitemap, None).await
         {
-            names.extend(ids.iter().filter(|id| !id.contains(['/', '\\'])).map(|id| format!("/sitemap/{id}.xml")));
+            names.extend(ids.iter().filter(|id| !id.contains(['/', '\\'])).map(|id| {
+                let encoded = percent_encoding::utf8_percent_encode(id, percent_encoding::NON_ALPHANUMERIC);
+                (format!("/sitemap/{encoded}.xml"), format!("sitemap/{id}.xml"))
+            }));
         }
-        for name in &names {
-            if let Some(response) = self.seo(&ctx, name).await.filter(|r| r.status == StatusCode::OK) {
-                files.push((name.trim_start_matches('/').to_owned(), response.body));
+        for (path, file) in names {
+            if let Some(response) = self.seo(&ctx, &path).await.filter(|r| r.status == StatusCode::OK) {
+                files.push((file, response.body));
             }
         }
         files

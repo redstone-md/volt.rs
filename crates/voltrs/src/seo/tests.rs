@@ -48,7 +48,9 @@ fn indexes_generated_sitemaps() {
     assert!(xml.contains("<sitemapindex"));
     assert!(xml.contains("/sitemap/0.xml</loc>"));
     assert!(xml.contains("/sitemap/a%20b.xml</loc>"));
-    assert_eq!(sitemap_id("/sitemap/3.xml"), Some("3"));
+    assert_eq!(sitemap_id("/sitemap/3.xml").as_deref(), Some("3"));
+    assert_eq!(sitemap_id("/sitemap/a%20b.xml").as_deref(), Some("a b"));
+    assert_eq!(sitemap_id("/sitemap/a%2Fb.xml"), None);
     assert_eq!(sitemap_id("/sitemap.xml"), None);
     assert_eq!(sitemap_id("/sitemap/a/b.xml"), None);
 }

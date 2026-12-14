@@ -111,10 +111,15 @@ impl MetadataRoute {
     }
 }
 
-/// The id of a sitemap that `generateSitemaps` splits off, from its path `/sitemap/<id>.xml`.
-pub fn sitemap_id(path: &str) -> Option<&str> {
+/// The most URLs one sitemap file may list, per the sitemaps.org protocol.
+pub const SITEMAP_LIMIT: usize = 50_000;
+
+/// The id of a sitemap that `generateSitemaps` splits off, from its path `/sitemap/<id>.xml`, percent-decoded
+/// as [`sitemap_index`] encodes it.
+pub fn sitemap_id(path: &str) -> Option<String> {
     let id = path.strip_prefix("/sitemap/")?.strip_suffix(".xml")?;
-    (!id.is_empty() && !id.contains('/')).then_some(id)
+    let id = percent_encoding::percent_decode_str(id).decode_utf8().ok()?;
+    (!id.is_empty() && !id.contains('/')).then(|| id.into_owned())
 }
 
 /// The sitemap index served at `/sitemap.xml` when `app/sitemap.ts` exports `generateSitemaps`.
