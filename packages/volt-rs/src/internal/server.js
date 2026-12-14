@@ -249,14 +249,14 @@ async function generateParams(route) {
 /**
  * Ids of the sitemaps `generateSitemaps` splits off, or `null` when it is missing or lists none: then the
  * sitemap function runs without an id and serves one ordinary sitemap. An id that cannot be a file name
- * (empty, or with a slash) is left out with a warning.
+ * (empty, or with a slash or a control character) is left out with a warning.
  */
 async function sitemapIds(module) {
   if (typeof module.generateSitemaps !== "function") return null;
   const ids = [];
   for (const entry of (await module.generateSitemaps()) ?? []) {
     const id = String(entry?.id ?? "");
-    if (id && !/[\\/]/.test(id)) ids.push(id);
+    if (id && !/[\\/\u0000-\u001f]/.test(id)) ids.push(id);
     else console.warn(`generateSitemaps: skipped id ${JSON.stringify(id)}, which cannot name a file`);
   }
   return ids.length ? ids : null;

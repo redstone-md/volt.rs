@@ -1382,10 +1382,12 @@ impl Server {
         if self.seo_source("/sitemap.xml").is_some()
             && let Ok(MetadataOutput { ids: Some(ids), .. }) = self.metadata_route(MetadataRoute::Sitemap, None).await
         {
-            names.extend(ids.iter().filter(|id| !id.contains(['/', '\\'])).map(|id| {
-                let encoded = percent_encoding::utf8_percent_encode(id, percent_encoding::NON_ALPHANUMERIC);
-                (format!("/sitemap/{encoded}.xml"), format!("sitemap/{id}.xml"))
-            }));
+            names.extend(ids.iter().filter(|id| !id.contains(['/', '\\']) && !id.chars().any(char::is_control)).map(
+                |id| {
+                    let encoded = percent_encoding::utf8_percent_encode(id, percent_encoding::NON_ALPHANUMERIC);
+                    (format!("/sitemap/{encoded}.xml"), format!("sitemap/{id}.xml"))
+                },
+            ));
         }
         for (path, file) in names {
             if let Some(response) = self.seo(&ctx, &path).await.filter(|r| r.status == StatusCode::OK) {
