@@ -210,7 +210,9 @@ async function respond(routes, options, payload, mode, sink) {
     if (isNotFound(error) && state.route !== NOT_FOUND_ROUTE) {
       return reply(await notFound(routes, options, state, mode, sink));
     }
-    const kind = isPages(await loadRoute(routes, state.route)) ? "Pages Router" : "App Router";
+    // A route that fails to load is still reported, as an App Router error.
+    const page = await loadRoute(routes, state.route).catch(() => null);
+    const kind = isPages(page) ? "Pages Router" : "App Router";
     await reportError(error, pageRequest(state), renderContext(state, kind));
     if (await hasGlobalError(routes, state)) return reply(await renderGlobalError(routes, state, mode, sink));
     throw error;

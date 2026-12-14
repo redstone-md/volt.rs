@@ -47,7 +47,8 @@ export const pageRequest = (state) => ({ path: `${state.pathname}${state.search 
 
 /** The `request` argument for a route handler or middleware call. */
 export function handlerRequest(input) {
-  const headers = {};
+  // No prototype, so a header named like an Object.prototype member is not merged into it.
+  const headers = Object.create(null);
   for (const [name, value] of input.headers ?? []) {
     const seen = headers[name];
     headers[name] = seen === undefined ? value : [].concat(seen, value);
