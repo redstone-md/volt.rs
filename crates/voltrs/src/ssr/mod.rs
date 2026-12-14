@@ -388,11 +388,7 @@ impl Worker {
             install_host(&ctx, env, client).map_err(|e| describe(&ctx, e))?;
             bytecode::run_builtin(&ctx, "polyfills.js", POLYFILLS).map_err(|e| describe(&ctx, e))?;
             bytecode::run_builtin(&ctx, "intl.js", INTL).map_err(|e| describe(&ctx, e))?;
-            let read = || {
-                std::fs::read_to_string(&bundle)
-                    .map_err(|e| format!("cannot read server bundle {}: {e}", bundle.display()))
-            };
-            let compiled = shared.bytecode.get_or_compile(&ctx, generation, read, &bundle.display().to_string());
+            let compiled = shared.bytecode.get_or_compile(&ctx, generation, &bundle);
             let bytes = compiled.map_err(|error| match error {
                 bytecode::CompileError::Read(message) => message,
                 bytecode::CompileError::Js(error) => describe(&ctx, error),

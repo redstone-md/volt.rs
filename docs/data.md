@@ -222,8 +222,19 @@ async fn add_comment(ctx: Ctx, input: NewComment) -> Result<Comment> {
 | --- | --- |
 | `ctx.revalidate_path("/blog/[slug]")` | drops server-cached pages (prerendered or `revalidate`) whose path matches, and sends an `x-volt-revalidate` hint |
 | `ctx.revalidate_prefix("/blog")` | the same for a path and everything below it |
+| `ctx.revalidate_tag("posts")` | drops server-cached pages whose loaders called `ctx.cache_tag("posts")`, and tells the client to drop all its route data |
 | `ctx.revalidate()` | the same for every path |
 | `ctx.set_cookie(...)` in an action | tells the client to drop all prefetched route data and refresh the current route, so the next navigation sees the new cookie; the server cache is shared between users and is not purged |
+
+Tags fit data shown on many unrelated pages. A loader tags the page it feeds, and any action can purge every page that used that data without knowing their paths:
+
+```rust
+#[loader("/")]
+async fn home(ctx: Ctx) -> Result<Home> {
+    ctx.cache_tag("posts");
+    Ok(Home { latest: ctx.state::<Db>().latest_posts().await? })
+}
+```
 
 The client runtime reads the hint after every action call: it drops prefetched route data for matching paths and, if the current page matches, re-runs its loader before the action's promise resolves. `<Form>` and `useAction({ refresh: true })` then skip their own refresh, so the loader runs once.
 
@@ -384,7 +395,8 @@ Every loader, action and handler can take `ctx: Ctx` as its first argument.
 | `ctx.set_signed_cookie(c)?` / `ctx.signed_cookie(name)`, `ctx.set_private_cookie(c)?` / `ctx.private_cookie(name)` | [signed and private cookies](#signed-and-private-cookies) |
 | `ctx.set_header(name, value)` / `ctx.set_status(code)` | response headers and status |
 | `ctx.method()`, `ctx.path()`, `ctx.remote_addr()`, `ctx.elapsed()` | request info |
-| `ctx.revalidate()` / `ctx.revalidate_path("/blog/x")` / `ctx.revalidate_prefix("/blog")` | purges cached pages and client route data, see [revalidation](#revalidation) |
+| `ctx.revalidate()` / `ctx.revalidate_path("/blog/x")` / `ctx.revalidate_prefix("/blog")` / `ctx.revalidate_tag("posts")` | purges cached pages and client route data, see [revalidation](#revalidation) |
+| `ctx.cache_tag("posts")` | tags the page this request renders, for `revalidate_tag` |
 
 ## Signed and private cookies
 
@@ -453,6 +465,23 @@ async fn invite(ctx: Ctx, input: Invite) -> Result<()> {
 - `ctx.spawn` and `AppHandle::spawn` return a `JoinHandle`: await it (with `tokio::time::timeout`, say) to use the result, or drop it to let the work finish in the background.
 - `AppHandle` gives `state::<T>()`, `spawn(future)`, `stopping()` and `is_stopping()`.
 - These run in the server (`volt dev`, `volt start`), not while `volt build` prerenders pages.
+
+## Instrumentation
+
+`instrumentation.ts` at the project root or in `src/` works as in Next.js. Each QuickJS render worker runs `register()` once, after loading the server bundle, and waits for it before its first render, route handler or middleware call. `onRequestError(error, request, context)` is called for errors thrown while rendering a page (`routeType: "render"`, also for errors a Suspense boundary caught), in a route handler (`"route"`) or in middleware (`"proxy"`); `redirect()`, `notFound()`, `forbidden()` and `unauthorized()` are not reported. Page renders get `request.method` `"GET"` and no headers, since the page payload does not carry them; handlers and middleware get the request headers.
+
+```ts
+// instrumentation.ts
+export async function register() {
+  // runs in every render worker before it serves a request
+}
+
+export async function onRequestError(error: unknown, request: { path: string }, context: { routeType: string }) {
+  await fetch("https://errors.example.com", { method: "POST", body: JSON.stringify({ error: String(error), request, context }) });
+}
+```
+
+Errors of Rust loaders, actions and API routes are logged by the server and do not reach `onRequestError`; see [errors](#errors) for handling them in Rust.
 
 ## Errors
 
