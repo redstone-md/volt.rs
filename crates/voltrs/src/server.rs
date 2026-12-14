@@ -1075,6 +1075,7 @@ impl Server {
         };
         let policy = output.as_ref().filter(|o| !o.dynamic && !self.dev).map(|o| o.revalidate);
         // A shared file must not depend on the visitor, so `#[sitemap]` providers then see a bare request.
+        let request = ctx;
         let synthetic;
         let ctx = match policy {
             Some(_) => {
@@ -1103,6 +1104,12 @@ impl Server {
                 self.sitemap_entries(ctx, value).await.map(|entries| Response::text(seo::llms(&self.config, &entries)))
             }
         };
+        if policy.is_some() {
+            // Tags the providers set on the bare request belong to the file cached for this one.
+            for tag in ctx.cache_tags() {
+                request.cache_tag(&tag);
+            }
+        }
         Some(response.map(|response| (response, policy)))
     }
 
