@@ -467,6 +467,8 @@ pub struct Bundle<'a> {
     /// Route handlers and middleware, imported by the server bundle only.
     handlers: Vec<Handler>,
     middleware: Option<Middleware>,
+    /// `instrumentation.ts` at the project root or in `src/`, imported by the server bundle only.
+    instrumentation: Option<PathBuf>,
     dev: bool,
     assets: Assets,
 }
@@ -484,7 +486,9 @@ impl<'a> Bundle<'a> {
         let metadata_routes = crate::metadata::routes(project.app_dir.as_deref())?;
         let handlers = crate::routes::handlers(project.app_dir.as_deref(), routes)?;
         let middleware = Middleware::find(&project.root)?;
-        Ok(Self { project, routes, document, metadata_routes, handlers, middleware, dev, assets })
+        let instrumentation =
+            ["", "src"].iter().find_map(|dir| crate::routes::find_file(&project.root.join(dir), "instrumentation"));
+        Ok(Self { project, routes, document, metadata_routes, handlers, middleware, instrumentation, dev, assets })
     }
 
     pub fn handlers(&self) -> &[Handler] {
@@ -495,7 +499,7 @@ impl<'a> Bundle<'a> {
         self.middleware.as_ref()
     }
 
-    /// Imports of the route handlers and middleware, and the `handlers` and `middleware` options of `createServer`.
+    /// Imports of the route handlers, middleware and instrumentation, and their options of `createServer`.
     fn scripts(&self) -> (String, String) {
         let mut imports = String::new();
         let mut table = Vec::new();
@@ -510,7 +514,15 @@ impl<'a> Bundle<'a> {
             }
             None => "undefined",
         };
-        (imports, format!("handlers: {{ {} }}, middleware: {middleware}", table.join(", ")))
+        let instrumentation = match &self.instrumentation {
+            Some(file) => {
+                imports.push_str(&Self::import(&Module::File(file.clone()), "instrumentation"));
+                "instrumentation"
+            }
+            None => "undefined",
+        };
+        let options = format!("middleware: {middleware}, instrumentation: {instrumentation}");
+        (imports, format!("handlers: {{ {} }}, {options}", table.join(", ")))
     }
 
     /// Names of the code-defined metadata routes, for the manifest.
