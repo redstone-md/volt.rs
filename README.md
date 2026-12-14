@@ -144,7 +144,7 @@ export default function Home({ data }: PageProps<"/">) {
 
 ## Status
 
-volt.rs is at 0.0.5. The core is usable: routing (App Router and Pages Router), SSR with streaming, hydration, navigation, actions, metadata, styling, static generation and builds are covered by end-to-end tests. React Server Components are experimental behind `[build] rsc = true`, without Server Actions yet. See [CHANGELOG.md](https://github.com/redstone-md/volt.rs/blob/main/CHANGELOG.md).
+volt.rs is at 0.0.6. The core is usable: routing (App Router and Pages Router), SSR with streaming, hydration, navigation, actions, metadata, styling, static generation and builds are covered by end-to-end tests. React Server Components are experimental behind `[build] rsc = true`, without Server Actions yet. See [CHANGELOG.md](https://github.com/redstone-md/volt.rs/blob/main/CHANGELOG.md).
 
 ## Contributing
 
