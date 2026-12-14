@@ -1110,10 +1110,13 @@ impl Server {
                     _ => return Some(Ok((not_found_text(), None))),
                 };
                 entries.map(|entries| {
-                    if entries.len() > seo::SITEMAP_LIMIT {
-                        log::warn(&format!("{path} lists {} URLs, over the sitemap limit of 50,000", entries.len()));
+                    let xml = seo::sitemap(&self.config, &entries);
+                    // Counted after rendering, which lists each entry once per locale.
+                    let urls = xml.matches("<url>").count();
+                    if urls > seo::SITEMAP_LIMIT {
+                        log::warn(&format!("{path} lists {urls} URLs, over the sitemap limit of 50,000"));
                     }
-                    Response::with_type(StatusCode::OK, "application/xml", seo::sitemap(&self.config, &entries))
+                    Response::with_type(StatusCode::OK, "application/xml", xml)
                 })
             }
             "/llms.txt" if let Some(ids) = ids => self

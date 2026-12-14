@@ -246,6 +246,22 @@ async function generateParams(route) {
   return sets;
 }
 
+/**
+ * Ids of the sitemaps `generateSitemaps` splits off, or `null` when it is missing or lists none: then the
+ * sitemap function runs without an id and serves one ordinary sitemap. An id that cannot be a file name
+ * (empty, or with a slash) is left out with a warning.
+ */
+async function sitemapIds(module) {
+  if (typeof module.generateSitemaps !== "function") return null;
+  const ids = [];
+  for (const entry of (await module.generateSitemaps()) ?? []) {
+    const id = String(entry?.id ?? "");
+    if (id && !/[\\/]/.test(id)) ids.push(id);
+    else console.warn(`generateSitemaps: skipped id ${JSON.stringify(id)}, which cannot name a file`);
+  }
+  return ids.length ? ids : null;
+}
+
 /** Installs the render protocol used by the Rust SSR engine. */
 export function createServer(routes, options = {}) {
   globalThis.__VOLT__ = {
@@ -271,10 +287,7 @@ export function createServer(routes, options = {}) {
       const { name, id } = payload.startsWith("{") ? JSON.parse(payload) : { name: payload };
       const module = options.metadata?.[name];
       if (!module) throw new Error(`no metadata route \`${name}\``);
-      const ids =
-        name === "sitemap" && typeof module.generateSitemaps === "function"
-          ? ((await module.generateSitemaps()) ?? []).map((entry) => String(entry.id))
-          : null;
+      const ids = name === "sitemap" ? await sitemapIds(module) : null;
       let value = null;
       if (!ids) {
         value = typeof module.default === "function" ? await module.default() : module.default;
