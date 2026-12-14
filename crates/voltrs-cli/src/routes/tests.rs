@@ -218,6 +218,13 @@ fn scans_route_handlers() {
     std::fs::create_dir_all(dir.join("(other)/about")).unwrap();
     std::fs::write(dir.join("(other)/about/route.js"), "").unwrap();
     assert!(handlers(Some(&dir), &routes).is_err());
+    std::fs::remove_dir_all(dir.join("(other)")).unwrap();
+    // Image scripts under dynamic folders with different param names answer the same URLs.
+    for folder in ["(a)/blog/[id]", "(b)/blog/[slug]"] {
+        std::fs::create_dir_all(dir.join(folder)).unwrap();
+        std::fs::write(dir.join(folder).join("opengraph-image.tsx"), "").unwrap();
+    }
+    assert!(handlers(Some(&dir), &routes).is_err());
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

@@ -25,8 +25,13 @@ pub fn handlers(app_dir: Option<&Path>, routes: &[Route]) -> Result<Vec<Handler>
     if let Some(dir) = app_dir {
         walk_handlers(dir, &Place::root(), &mut found)?;
     }
-    for handler in found.values() {
+    let handlers: Vec<&Handler> = found.values().collect();
+    for (index, handler) in handlers.iter().enumerate() {
         let pattern = RoutePattern::parse(&handler.id);
+        // `[id]` and `[slug]` at the same place match the same URLs under different ids.
+        if let Some(other) = handlers[index + 1..].iter().find(|h| RoutePattern::parse(&h.id).same_paths(&pattern)) {
+            bail!("{:?} and {:?} both answer `{}`", handler.file, other.file, handler.id);
+        }
         if let Some(page) =
             routes.iter().find(|r| r.intercept.is_none() && RoutePattern::parse(&r.id).same_paths(&pattern))
         {
