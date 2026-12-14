@@ -28,9 +28,24 @@ pub use pool::PoolSize;
 use host::*;
 use worker::*;
 
-const POLYFILLS: &str = include_str!("polyfills.js");
+/// Joins the fragments of a builtin script into one function, so they share its scope.
+macro_rules! builtin {
+    ($($file:literal),+ $(,)?) => {
+        concat!("(() => {\n", $(include_str!($file), "\n",)+ "})();\n")
+    };
+}
+
+/// Web APIs React and fetch need on top of QuickJS.
+const POLYFILLS: &str = builtin!(
+    "polyfills/1-base.js",
+    "polyfills/2-url.js",
+    "polyfills/3-streams.js",
+    "polyfills/4-blob.js",
+    "polyfills/5-fetch.js",
+);
 /// Intl for QuickJS, which has none; see `scripts/intl-data.mjs` for its data.
-const INTL: &str = include_str!("intl.js");
+const INTL: &str =
+    builtin!("intl/1-locales.js", "intl/2-number.js", "intl/3-plural.js", "intl/4-date.js", "intl/5-text.js");
 const INTL_DATA: &str = include_str!("intl-data.json");
 
 const RENDER_TIMEOUT: Duration = Duration::from_secs(10);
