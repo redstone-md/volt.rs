@@ -263,6 +263,14 @@ impl Config {
         if !href.starts_with('/') || href.starts_with("//") {
             return href.to_owned();
         }
+        // Browsers read `/\host` as `//host`: collapse the leading slashes so the result stays on this site.
+        let collapsed;
+        let href = if href.starts_with("/\\") {
+            collapsed = format!("/{}", href.trim_start_matches(['/', '\\']));
+            collapsed.as_str()
+        } else {
+            href
+        };
         let (path, rest) = href.split_at(href.find(['?', '#']).unwrap_or(href.len()));
         let trimmed = path.trim_end_matches('/');
         let file = trimmed.rsplit('/').next().is_some_and(|last| last.contains('.'));

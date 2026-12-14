@@ -40,6 +40,7 @@ fn canonical_paths_stay_on_the_same_host() {
 fn builds_public_paths() {
     let plain = config("", false);
     assert_eq!(plain.public_path("/"), "/");
+    assert_eq!(plain.public_path("/\\evil.com"), "/evil.com");
     assert_eq!(plain.public_path("/about/?x=1"), "/about?x=1");
     assert_eq!(plain.public_path("https://x.dev/a/"), "https://x.dev/a/");
     let docs = config("/docs", true);

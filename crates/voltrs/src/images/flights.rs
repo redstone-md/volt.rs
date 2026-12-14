@@ -45,7 +45,12 @@ pub(super) async fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
         tokio::fs::create_dir_all(dir).await?;
     }
     let partial = path.with_extension(format!("{}.{}.tmp", std::process::id(), WRITES.fetch_add(1, Ordering::Relaxed)));
-    tokio::fs::write(&partial, bytes).await?;
-    tokio::fs::rename(&partial, path).await?;
-    Ok(())
+    let written = match tokio::fs::write(&partial, bytes).await {
+        Ok(()) => tokio::fs::rename(&partial, path).await,
+        Err(error) => Err(error),
+    };
+    if written.is_err() {
+        let _ = tokio::fs::remove_file(&partial).await;
+    }
+    Ok(written?)
 }

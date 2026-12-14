@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Server `fetch` refuses IPv6 site-local addresses (`fec0::/10`) unless allowed, and follows a query-only redirect (`?page=2`) on the same path. Hrefs starting with `/\` are collapsed to one `/`, so they cannot leave the site, and a failed image cache write removes its temporary file.
 - SSR workers no longer leak memory on every streamed render. React schedules its last flush as a timer after the render promise resolves; workers left that timer queued, so each request kept its render tree alive until the heap reached `memory_limit_mb` and every render failed with a 500. Workers now run due timers once their renders settle. Under `oha -c 64` for 10 s on 4 CPUs, RSS after load drops from 470 MB to 59 MB.
 - Elastic render pool: the server starts with `[server] min_workers` (default 1) QuickJS workers, starts more while requests wait in the queue, up to `[server] workers`, and stops workers above the minimum after `[server] worker_idle_secs` (default 30) without a request. `workers = 0` now means the CPU count up to 4, which keeps the process under 70 MB on many-core machines; set `workers` to go higher. Idle RSS of the default template drops from 30 MB to 18 MB on 4 CPUs.
 - SSR workers start their first garbage collection at 2 MB of heap growth instead of 8 MB. On the default template under `oha -c 256`, peak RSS drops from 71 MB to 59 MB with no measurable change in throughput.

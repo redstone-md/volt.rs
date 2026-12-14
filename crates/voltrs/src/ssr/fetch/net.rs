@@ -30,7 +30,8 @@ pub(crate) fn is_public(ip: IpAddr) -> bool {
                 || ip.is_unspecified()
                 || ip.is_multicast()
                 || (first & 0xfe00) == 0xfc00
-                || (first & 0xffc0) == 0xfe80)
+                || (first & 0xffc0) == 0xfe80
+                || (first & 0xffc0) == 0xfec0)
         }
     }
 }
@@ -46,6 +47,10 @@ pub(super) fn resolve(base: &Uri, location: &str) -> Result<Uri, String> {
         format!("{scheme}://{rest}")
     } else if location.starts_with('/') {
         format!("{scheme}://{authority}{location}")
+    } else if location.starts_with(['?', '#']) {
+        // A query-only location keeps the whole path, as a relative URL would in a browser.
+        let location = location.split('#').next().unwrap_or_default();
+        format!("{scheme}://{authority}{}{location}", base.path())
     } else {
         let dir = base.path().rsplit_once('/').map_or("", |(dir, _)| dir);
         format!("{scheme}://{authority}{dir}/{location}")

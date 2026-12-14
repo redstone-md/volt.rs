@@ -15,7 +15,9 @@ fn applies_the_allow_list() {
 
 #[test]
 fn recognizes_public_addresses() {
-    for private in ["127.0.0.1", "10.1.2.3", "192.168.0.1", "169.254.169.254", "100.64.0.1", "::1", "fd00::1"] {
+    for private in
+        ["127.0.0.1", "10.1.2.3", "192.168.0.1", "169.254.169.254", "100.64.0.1", "::1", "fd00::1", "fec0::1"]
+    {
         assert!(!is_public(private.parse().unwrap()), "{private}");
     }
     for public in ["93.184.216.34", "2606:4700::1111"] {
@@ -29,4 +31,5 @@ fn resolves_redirects() {
     assert_eq!(resolve(&base, "/z").unwrap().to_string(), "https://a.test/z");
     assert_eq!(resolve(&base, "z").unwrap().to_string(), "https://a.test/x/z");
     assert_eq!(resolve(&base, "http://b.test/").unwrap().to_string(), "http://b.test/");
+    assert_eq!(resolve(&base, "?page=2").unwrap().to_string(), "https://a.test/x/y?page=2");
 }
