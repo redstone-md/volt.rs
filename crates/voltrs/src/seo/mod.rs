@@ -1,9 +1,13 @@
 //! `sitemap.xml`, `robots.txt`, `llms.txt` and code-defined metadata routes.
 
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 
 use crate::config::Config;
 use crate::types::{Type, TypeScript};
+
+mod robots;
+
+pub use robots::{Robots, RobotsRule, robots};
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -107,75 +111,24 @@ impl MetadataRoute {
     }
 }
 
-/// Accepts a single value or an array, as Next.js metadata objects do.
-fn one_or_many<'de, D: Deserializer<'de>, T: Deserialize<'de>>(deserializer: D) -> Result<Vec<T>, D::Error> {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum OneOrMany<T> {
-        One(T),
-        Many(Vec<T>),
+/// The id of a sitemap that `generateSitemaps` splits off, from its path `/sitemap/<id>.xml`.
+pub fn sitemap_id(path: &str) -> Option<&str> {
+    let id = path.strip_prefix("/sitemap/")?.strip_suffix(".xml")?;
+    (!id.is_empty() && !id.contains('/')).then_some(id)
+}
+
+/// The sitemap index served at `/sitemap.xml` when `app/sitemap.ts` exports `generateSitemaps`.
+pub fn sitemap_index(config: &Config, ids: &[String]) -> String {
+    let mut xml = String::from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
+    );
+    for id in ids {
+        let id = percent_encoding::utf8_percent_encode(id, percent_encoding::NON_ALPHANUMERIC);
+        let url = absolute(config, &format!("/sitemap/{id}.xml"));
+        xml.push_str(&format!("  <sitemap>\n    <loc>{}</loc>\n  </sitemap>\n", escape_xml(&url)));
     }
-    Ok(match Option::<OneOrMany<T>>::deserialize(deserializer)? {
-        None => Vec::new(),
-        Some(OneOrMany::One(value)) => vec![value],
-        Some(OneOrMany::Many(values)) => values,
-    })
-}
-
-/// The object returned by `app/robots.ts`, as in Next.js.
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Robots {
-    #[serde(default, deserialize_with = "one_or_many")]
-    pub rules: Vec<RobotsRule>,
-    #[serde(default, deserialize_with = "one_or_many")]
-    pub sitemap: Vec<String>,
-    #[serde(default)]
-    pub host: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RobotsRule {
-    #[serde(default, deserialize_with = "one_or_many")]
-    pub user_agent: Vec<String>,
-    #[serde(default, deserialize_with = "one_or_many")]
-    pub allow: Vec<String>,
-    #[serde(default, deserialize_with = "one_or_many")]
-    pub disallow: Vec<String>,
-    #[serde(default)]
-    pub crawl_delay: Option<f64>,
-}
-
-impl Robots {
-    pub fn render(&self) -> String {
-        let mut text = String::new();
-        for rule in &self.rules {
-            if rule.user_agent.is_empty() {
-                text.push_str("User-Agent: *\n");
-            }
-            for agent in &rule.user_agent {
-                text.push_str(&format!("User-Agent: {agent}\n"));
-            }
-            for path in &rule.allow {
-                text.push_str(&format!("Allow: {path}\n"));
-            }
-            for path in &rule.disallow {
-                text.push_str(&format!("Disallow: {path}\n"));
-            }
-            if let Some(delay) = rule.crawl_delay {
-                text.push_str(&format!("Crawl-delay: {delay}\n"));
-            }
-            text.push('\n');
-        }
-        if let Some(host) = &self.host {
-            text.push_str(&format!("Host: {host}\n"));
-        }
-        for sitemap in &self.sitemap {
-            text.push_str(&format!("Sitemap: {sitemap}\n"));
-        }
-        text
-    }
+    xml.push_str("</sitemapindex>\n");
+    xml
 }
 
 pub fn escape_xml(input: &str) -> String {
@@ -273,18 +226,6 @@ pub fn sitemap(config: &Config, entries: &[SitemapEntry]) -> String {
     xml
 }
 
-pub fn robots(config: &Config) -> String {
-    let mut text = String::from("User-agent: *\nAllow: /\n");
-    for path in ["/_volt/action/", "/_volt/data"].iter().copied().chain(config.seo.disallow.iter().map(String::as_str))
-    {
-        text.push_str(&format!("Disallow: {}{path}\n", config.base_path()));
-    }
-    if config.seo.sitemap {
-        text.push_str(&format!("\nSitemap: {}{}/sitemap.xml\n", config.site_url(), config.base_path()));
-    }
-    text
-}
-
 pub fn llms(config: &Config, entries: &[SitemapEntry]) -> String {
     let mut text = format!("# {}\n\n> {}\n\n## Pages\n\n", config.site.name, config.site_url());
     for location in locations(config, entries) {
@@ -294,47 +235,4 @@ pub fn llms(config: &Config, entries: &[SitemapEntry]) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn renders_sitemap() {
-        let mut config = Config::default();
-        config.site.url = "https://volt.rs/".into();
-        let xml = sitemap(&config, &[SitemapEntry::new("/blog?a=1&b=2").priority(0.8)]);
-        assert!(xml.contains("<loc>https://volt.rs/blog?a=1&amp;b=2</loc>"));
-        assert!(xml.contains("<priority>0.8</priority>"));
-        assert!(robots(&config).contains("Sitemap: https://volt.rs/sitemap.xml"));
-        assert!(!xml.contains("xhtml"));
-    }
-
-    #[test]
-    fn lists_locale_variants_with_alternates() {
-        let mut config = Config::default();
-        config.site.url = "https://volt.rs".into();
-        config.i18n.locales = vec!["en".into(), "de".into()];
-        config.i18n.default_locale = "en".into();
-        let entries = [SitemapEntry::new("/"), SitemapEntry::new("/about"), SitemapEntry::new("/de/only")];
-        let xml = sitemap(&config, &entries);
-        for loc in ["https://volt.rs/", "https://volt.rs/de", "https://volt.rs/about", "https://volt.rs/de/about"] {
-            assert!(xml.contains(&format!("<loc>{loc}</loc>")), "{loc}");
-        }
-        assert!(xml.contains("<xhtml:link rel=\"alternate\" hreflang=\"de\" href=\"https://volt.rs/de/about\"/>"));
-        assert!(xml.contains("hreflang=\"x-default\" href=\"https://volt.rs/about\""));
-        assert_eq!(xml.matches("<loc>https://volt.rs/de/only</loc>").count(), 1);
-        assert_eq!(xml.matches("<url>").count(), 5);
-    }
-
-    #[test]
-    fn renders_code_robots() {
-        let robots: Robots = serde_json::from_str(
-            r#"{"rules":[{"userAgent":"*","allow":"/","disallow":["/admin","/tmp"]},{"userAgent":["a","b"],"crawlDelay":2}],"sitemap":"https://x.dev/sitemap.xml","host":"https://x.dev"}"#,
-        )
-        .unwrap();
-        assert_eq!(
-            robots.render(),
-            "User-Agent: *\nAllow: /\nDisallow: /admin\nDisallow: /tmp\n\nUser-Agent: a\nUser-Agent: b\nCrawl-delay: 2\n\nHost: https://x.dev\nSitemap: https://x.dev/sitemap.xml\n"
-        );
-        assert_eq!(MetadataRoute::from_path("/manifest.webmanifest"), Some(MetadataRoute::Manifest));
-    }
-}
+mod tests;

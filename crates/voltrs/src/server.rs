@@ -197,6 +197,9 @@ struct PropsResult {
 #[derive(Deserialize)]
 struct MetadataOutput {
     value: Value,
+    /// Ids returned by `generateSitemaps`, when `app/sitemap.ts` splits the sitemap.
+    #[serde(default)]
+    ids: Option<Vec<String>>,
     #[serde(default)]
     revalidate: Option<u64>,
     #[serde(default)]
@@ -676,7 +679,7 @@ impl Server {
             "/sitemap.xml" => seo.sitemap || source,
             "/llms.txt" => seo.llms,
             "/manifest.webmanifest" => source,
-            _ => false,
+            _ => source && seo::sitemap_id(path).is_some(),
         }
     }
 
@@ -1055,6 +1058,7 @@ impl Server {
     fn seo_source(&self, path: &str) -> Option<MetadataRoute> {
         let route = match path {
             "/llms.txt" if self.config.seo.llms => MetadataRoute::Sitemap,
+            _ if seo::sitemap_id(path).is_some() => MetadataRoute::Sitemap,
             _ => MetadataRoute::from_path(path)?,
         };
         self.current().has_route(route).then_some(route)
@@ -1066,8 +1070,9 @@ impl Server {
             return None;
         }
         let source = self.seo_source(path);
+        let id = seo::sitemap_id(path);
         let output = match source {
-            Some(route) => match self.metadata_route(route).await {
+            Some(route) => match self.metadata_route(route, id).await {
                 Ok(output) => Some(output),
                 Err(error) => return Some(Err(error)),
             },
@@ -1083,8 +1088,28 @@ impl Server {
             }
             None => ctx,
         };
-        let value = output.map(|o| o.value);
+        let (value, ids) = output.map_or((None, None), |o| (Some(o.value), o.ids));
         let response = match path {
+            "/sitemap.xml" if ids.is_some() => Ok(Response::with_type(
+                StatusCode::OK,
+                "application/xml",
+                seo::sitemap_index(&self.config, ids.as_deref().unwrap_or_default()),
+            )),
+            _ if id.is_some() => match ids.as_deref() {
+                // `#[sitemap]` providers add their entries to the first generated sitemap.
+                Some([first, ..]) if Some(first.as_str()) == id => self.sitemap_entries(ctx, value, true).await,
+                Some(known) if known.iter().any(|known| Some(known.as_str()) == id) => {
+                    self.sitemap_entries(ctx, value, false).await
+                }
+                _ => return Some(Ok((Response::text("Not Found").status(StatusCode::NOT_FOUND), None))),
+            }
+            .map(|entries| {
+                Response::with_type(StatusCode::OK, "application/xml", seo::sitemap(&self.config, &entries))
+            }),
+            "/llms.txt" if let Some(ids) = ids => self
+                .split_sitemap_entries(ctx, &ids)
+                .await
+                .map(|entries| Response::text(seo::llms(&self.config, &entries))),
             "/robots.txt" => match value {
                 Some(value) => serde_json::from_value::<Robots>(value)
                     .map(|robots| Response::text(robots.render()))
@@ -1096,25 +1121,42 @@ impl Server {
                 "application/manifest+json",
                 value.unwrap_or_default().to_string(),
             )),
-            "/sitemap.xml" => self.sitemap_entries(ctx, value).await.map(|entries| {
+            "/sitemap.xml" => self.sitemap_entries(ctx, value, true).await.map(|entries| {
                 Response::with_type(StatusCode::OK, "application/xml", seo::sitemap(&self.config, &entries))
             }),
-            _ => {
-                self.sitemap_entries(ctx, value).await.map(|entries| Response::text(seo::llms(&self.config, &entries)))
-            }
+            _ => self
+                .sitemap_entries(ctx, value, true)
+                .await
+                .map(|entries| Response::text(seo::llms(&self.config, &entries))),
         };
         Some(response.map(|response| (response, policy)))
     }
 
     /// Evaluates the default export of `app/sitemap.ts`, `app/robots.ts` or `app/manifest.ts`.
-    async fn metadata_route(&self, route: MetadataRoute) -> Result<MetadataOutput> {
-        let output = self.engine.call("metadataRoute", route.name().to_owned()).await?;
+    /// `id` picks one of the sitemaps that `generateSitemaps` splits off.
+    async fn metadata_route(&self, route: MetadataRoute, id: Option<&str>) -> Result<MetadataOutput> {
+        let payload = match id {
+            Some(id) => json!({ "name": route.name(), "id": id }).to_string(),
+            None => route.name().to_owned(),
+        };
+        let output = self.engine.call("metadataRoute", payload).await?;
         Ok(serde_json::from_str(&output)?)
     }
 
+    /// Every URL of a sitemap split by `generateSitemaps`, for `llms.txt`.
+    async fn split_sitemap_entries(&self, ctx: &Ctx, ids: &[String]) -> Result<Vec<SitemapEntry>> {
+        let mut entries = Vec::new();
+        for id in ids {
+            let output = self.metadata_route(MetadataRoute::Sitemap, Some(id)).await?;
+            entries.extend(serde_json::from_value::<Vec<SitemapEntry>>(output.value)?);
+        }
+        entries.extend(self.sitemap_entries(ctx, Some(Value::Array(Vec::new())), true).await?);
+        Ok(entries)
+    }
+
     /// Sitemap URLs: the output of `app/sitemap.ts` when present, else every known path, followed by the
-    /// `#[sitemap]` providers.
-    async fn sitemap_entries(&self, ctx: &Ctx, code: Option<Value>) -> Result<Vec<SitemapEntry>> {
+    /// `#[sitemap]` providers when `providers` is set.
+    async fn sitemap_entries(&self, ctx: &Ctx, code: Option<Value>, providers: bool) -> Result<Vec<SitemapEntry>> {
         let build = self.current();
         let mut entries: Vec<SitemapEntry> = Vec::new();
         if let Some(code) = code {
@@ -1128,7 +1170,7 @@ impl Server {
                 }
             }
         }
-        for provider in registry::sitemaps() {
+        for provider in registry::sitemaps().filter(|_| providers) {
             match (provider.handler)(ctx.clone()).await {
                 Ok(more) => entries.extend(more),
                 Err(error) => log::error(&format!("sitemap provider failed: {}", error.message())),
@@ -1319,7 +1361,14 @@ impl Server {
     pub(crate) async fn generated_files(&self) -> Vec<(String, Bytes)> {
         let ctx = self.synthetic("/");
         let mut files = Vec::new();
-        for name in ["/robots.txt", "/sitemap.xml", "/llms.txt", "/manifest.webmanifest"] {
+        let mut names: Vec<String> =
+            ["/robots.txt", "/sitemap.xml", "/llms.txt", "/manifest.webmanifest"].map(str::to_owned).into();
+        if self.seo_source("/sitemap.xml").is_some()
+            && let Ok(MetadataOutput { ids: Some(ids), .. }) = self.metadata_route(MetadataRoute::Sitemap, None).await
+        {
+            names.extend(ids.iter().filter(|id| !id.contains(['/', '\\'])).map(|id| format!("/sitemap/{id}.xml")));
+        }
+        for name in &names {
             if let Some(response) = self.seo(&ctx, name).await.filter(|r| r.status == StatusCode::OK) {
                 files.push((name.trim_start_matches('/').to_owned(), response.body));
             }

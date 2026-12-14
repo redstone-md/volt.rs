@@ -264,14 +264,28 @@ export function createServer(routes, options = {}) {
     /**
      * Default export of `app/sitemap.ts`, `app/robots.ts` or `app/manifest.ts`, as JSON, with the module's
      * `revalidate` and whether it renders on every request (`dynamic = "force-dynamic"` or `revalidate = 0`).
+     * `payload` is the route name, or `{ name, id }` for one sitemap split off by `generateSitemaps`, whose
+     * ids are returned as `ids`; without an id, a split sitemap returns only its ids.
      */
-    async metadataRoute(name) {
+    async metadataRoute(payload) {
+      const { name, id } = payload.startsWith("{") ? JSON.parse(payload) : { name: payload };
       const module = options.metadata?.[name];
       if (!module) throw new Error(`no metadata route \`${name}\``);
-      const value = typeof module.default === "function" ? await module.default() : module.default;
+      const ids =
+        name === "sitemap" && typeof module.generateSitemaps === "function"
+          ? ((await module.generateSitemaps()) ?? []).map((entry) => String(entry.id))
+          : null;
+      let value = null;
+      if (!ids) {
+        value = typeof module.default === "function" ? await module.default() : module.default;
+      } else if (id != null && ids.includes(id)) {
+        // As in Next.js 16, the sitemap function receives its id as a promise of a string.
+        value = typeof module.default === "function" ? await module.default({ id: Promise.resolve(id) }) : [];
+      }
       const revalidate = typeof module.revalidate === "number" && module.revalidate > 0 ? module.revalidate : null;
       return JSON.stringify({
         value: name === "sitemap" ? sitemapEntries(value) : (value ?? {}),
+        ids,
         revalidate,
         dynamic: module.dynamic === "force-dynamic" || module.revalidate === 0,
       });
