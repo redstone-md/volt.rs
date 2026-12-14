@@ -43,3 +43,9 @@ fn main() {
         })
         .run();
 }
+
+/// Listed in a sitemap part of its own, next to the parts `app/sitemap.ts` splits off.
+#[sitemap]
+async fn catalog(_ctx: Ctx) -> Result<Vec<SitemapEntry>> {
+    Ok(vec![SitemapEntry::new("/catalog")])
+}

@@ -136,6 +136,25 @@ await check("a cookie-setting action refreshes the client without purging the se
   await isolated.close();
 });
 
+await check("revalidate_tag purges the pages whose loaders set the tag", async () => {
+  const renders = async (path) => {
+    const html = await page.request.get(`${base}${path}`).then((r) => r.text());
+    return Number(html.match(/id="renders">(\d+)</)[1]);
+  };
+  const before = await renders("/cached");
+  const beforeStatic = await renders("/cached-static");
+  assert.equal(await renders("/cached"), before);
+  assert.equal(await renders("/cached-static"), beforeStatic);
+  const response = await page.request.post(`${base}/_volt/action/reset_renders`, {
+    data: {},
+    headers: { "x-volt-action": "1" },
+  });
+  assert.equal(response.status(), 200);
+  assert.equal(response.headers()["x-volt-revalidate"], "*");
+  assert.equal(await renders("/cached"), before + 1);
+  assert.equal(await renders("/cached-static"), beforeStatic + 1);
+});
+
 await check("revalidate_path refreshes the list without an explicit refresh", async () => {
   await page.goto(`${base}/items`, { waitUntil: "networkidle" });
   await page.fill("#add input[name=title]", "first");

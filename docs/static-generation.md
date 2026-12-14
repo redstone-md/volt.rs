@@ -87,11 +87,12 @@ async fn publish(ctx: Ctx, post: Post) -> Result<()> {
     ctx.revalidate_path(&format!("/blog/{}", post.slug));
     ctx.revalidate_path("/blog/[slug]"); // every page of a route
     ctx.revalidate_prefix("/docs");      // /docs and everything below it
+    ctx.revalidate_tag("posts");         // every page whose loader called ctx.cache_tag("posts")
     Ok(())
 }
 ```
 
-The `Ctx` methods also send the client runtime a hint to drop its matching route data (see [revalidation](data.md#revalidation)). `voltrs::revalidate_path` and `voltrs::revalidate_prefix` do the same without a `Ctx`, for every server running in the process. Paths are app paths without `base_path`; all query string variants of a path are purged. The next request renders the page again and caches the result.
+The `Ctx` methods also send the client runtime a hint to drop its matching route data (see [revalidation](data.md#revalidation)). `voltrs::revalidate_path`, `voltrs::revalidate_prefix` and `voltrs::revalidate_tag` do the same without a `Ctx`, for every server running in the process. Paths are app paths without `base_path`; all query string variants of a path are purged. Tags of prerendered pages are kept in their route data files, so `revalidate_tag` purges them too. The next request renders the page again and caches the result.
 
 ## Static export
 

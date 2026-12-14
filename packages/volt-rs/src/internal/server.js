@@ -264,6 +264,22 @@ async function generateParams(route) {
   return sets;
 }
 
+/**
+ * Ids of the sitemaps `generateSitemaps` splits off, or `null` when it is missing or lists none: then the
+ * sitemap function runs without an id and serves one ordinary sitemap. An id that cannot be a file name
+ * (empty, or with a slash or a control character) is left out with a warning.
+ */
+async function sitemapIds(module) {
+  if (typeof module.generateSitemaps !== "function") return null;
+  const ids = [];
+  for (const entry of (await module.generateSitemaps()) ?? []) {
+    const id = String(entry?.id ?? "");
+    if (id && !/[\\/\u0000-\u001f]/.test(id)) ids.push(id);
+    else console.warn(`generateSitemaps: skipped id ${JSON.stringify(id)}, which cannot name a file`);
+  }
+  return ids.length ? ids : null;
+}
+
 /** Installs the render protocol used by the Rust SSR engine. */
 export function createServer(routes, options = {}) {
   instrument(options.instrumentation);
@@ -283,14 +299,25 @@ export function createServer(routes, options = {}) {
     /**
      * Default export of `app/sitemap.ts`, `app/robots.ts` or `app/manifest.ts`, as JSON, with the module's
      * `revalidate` and whether it renders on every request (`dynamic = "force-dynamic"` or `revalidate = 0`).
+     * `payload` is the route name, or `{ name, id }` for one sitemap split off by `generateSitemaps`, whose
+     * ids are returned as `ids`; without an id, a split sitemap returns only its ids.
      */
-    async metadataRoute(name) {
+    async metadataRoute(payload) {
+      const { name, id } = payload.startsWith("{") ? JSON.parse(payload) : { name: payload };
       const module = options.metadata?.[name];
       if (!module) throw new Error(`no metadata route \`${name}\``);
-      const value = typeof module.default === "function" ? await module.default() : module.default;
+      const ids = name === "sitemap" ? await sitemapIds(module) : null;
+      let value = null;
+      if (!ids) {
+        value = typeof module.default === "function" ? await module.default() : module.default;
+      } else if (id != null && ids.includes(id)) {
+        // As in Next.js 16, the sitemap function receives its id as a promise of a string.
+        value = typeof module.default === "function" ? await module.default({ id: Promise.resolve(id) }) : [];
+      }
       const revalidate = typeof module.revalidate === "number" && module.revalidate > 0 ? module.revalidate : null;
       return JSON.stringify({
         value: name === "sitemap" ? sitemapEntries(value) : (value ?? {}),
+        ids,
         revalidate,
         dynamic: module.dynamic === "force-dynamic" || module.revalidate === 0,
       });
