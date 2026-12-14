@@ -88,6 +88,7 @@ impl Pipeline<'_> {
             memory_limit: self.project.config.server.memory_limit_mb * 1024 * 1024,
             dev: false,
             fetch: voltrs::ssr::FetchOptions::from_config(&self.project.config.server),
+            function_source: self.project.config.server.function_source,
         })
         .map_err(|e| anyhow::anyhow!("{}", e.message()))?;
         let output = engine.call("routes", String::new()).await.map_err(|e| anyhow::anyhow!("{}", e.message()))?;

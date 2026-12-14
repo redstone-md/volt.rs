@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `Function.prototype.toString` returns the source of server bundle functions again. 0.0.5 compiled the bundle to QuickJS bytecode without source text, so `String(fn)` gave `[native code]` during SSR, and `next-themes` put a broken script into every page (`Unexpected identifier 'code'`). The bytecode now keeps function source, which costs about 2.5 MB per worker, as in 0.0.4 (11 MB with four workers under load); `[server] function_source = false` leaves it out for apps that never stringify functions. `.qbc` files written by 0.0.5 are compiled again.
+
 ## 0.0.5
 
 - Experimental React Server Components behind `[build] rsc = true`. App Router pages, layouts and segment files render on the server only and may be `async`, read `headers()` and `cookies()` and throw `notFound()`; only `'use client'` modules and their imports reach the browser. `volt build` adds a Server Components bundle built with the `react-server` condition, evaluated in the same QuickJS worker before the server bundle; the page's Flight payload is turned into HTML there and inlined for hydration, and client navigations fetch it from `/_volt/data`. Layouts keep their client state across navigations, and `error.tsx` Client Components catch Server Component errors. Needs `react-server-dom-webpack` in the version of `react`. Server Actions and streaming of Server Components are not supported yet; see `docs/server-components.md`.

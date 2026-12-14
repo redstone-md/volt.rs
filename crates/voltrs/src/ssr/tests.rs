@@ -90,8 +90,16 @@ fn engine_with(name: &str, fetch: FetchOptions) -> Engine {
     std::fs::create_dir_all(&dir).unwrap();
     let bundle = dir.join("server.js");
     std::fs::write(&bundle, BUNDLE).unwrap();
-    Engine::start(EngineOptions { bundle, size: PoolSize::fixed(1), memory_limit: 64 * 1024 * 1024, dev: false, fetch })
-        .unwrap()
+    let size = PoolSize::fixed(1);
+    Engine::start(EngineOptions {
+        bundle,
+        size,
+        memory_limit: 64 * 1024 * 1024,
+        dev: false,
+        fetch,
+        function_source: true,
+    })
+    .unwrap()
 }
 
 /// Answers one HTTP request with the request's body and `x-a` header echoed back.

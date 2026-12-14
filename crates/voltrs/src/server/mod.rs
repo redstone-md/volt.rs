@@ -97,6 +97,7 @@ impl Server {
             memory_limit: config.server.memory_limit_mb * 1024 * 1024,
             dev,
             fetch: crate::ssr::FetchOptions::from_config(&config.server),
+            function_source: config.server.function_source,
         })?;
 
         let mut actions = HashMap::new();

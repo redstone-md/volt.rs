@@ -144,6 +144,8 @@ pub struct EngineOptions {
     pub dev: bool,
     /// What `fetch` in server code may reach.
     pub fetch: FetchOptions,
+    /// Keeps function source in the bundle's bytecode for `Function.prototype.toString`.
+    pub function_source: bool,
 }
 
 /// A pool of isolated QuickJS runtimes executing the server bundle.
@@ -177,7 +179,7 @@ impl Engine {
         let shared = Arc::new(Shared {
             generation: AtomicU64::new(0),
             bundle: std::sync::RwLock::new(options.bundle.clone()),
-            bytecode: bytecode::BytecodeCache::default(),
+            bytecode: bytecode::BytecodeCache::new(options.function_source),
         });
         let pool = pool::Pool::new(receiver, shared, options);
         pool.start()?;
