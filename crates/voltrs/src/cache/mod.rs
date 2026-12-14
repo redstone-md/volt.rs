@@ -11,18 +11,24 @@ use http::{HeaderValue, header};
 use serde_json::Value;
 
 use crate::config::{Config, I18nConfig};
-use crate::manifest::{RouteEntry, prerender_file, same_path};
+use crate::manifest::{RouteEntry, prerender_file};
 use crate::response::Response;
-use crate::router::RoutePattern;
 
-/// Caches of the running servers, reached by [`revalidate_path`] and [`revalidate_prefix`].
-static CACHES: Mutex<Vec<Weak<PageCache>>> = Mutex::new(Vec::new());
+mod target;
+
+pub(crate) use target::Target;
+pub use target::{revalidate_path, revalidate_prefix, revalidate_tag};
+
+/// Caches of the running servers, reached by [`revalidate_path`], [`revalidate_prefix`] and [`revalidate_tag`].
+pub(super) static CACHES: Mutex<Vec<Weak<PageCache>>> = Mutex::new(Vec::new());
 
 /// A cached page and the Pages Router props it was rendered with.
 #[derive(Clone)]
 pub struct CachedPage {
     pub response: Response,
     pub data: Option<Value>,
+    /// Tags set with `ctx.cache_tag` while the page was rendered, for [`revalidate_tag`].
+    pub tags: Vec<String>,
 }
 
 struct Entry {
@@ -201,19 +207,24 @@ impl PageCache {
 
     /// Drops every entry whose `(route path, locale)` satisfies `matches`; the next request renders it again.
     pub fn invalidate(&self, matches: impl Fn(&str, &str) -> bool) -> usize {
+        self.invalidate_entries(|key, _| {
+            let (path, locale) = key_parts(key);
+            matches(path, locale)
+        })
+    }
+
+    /// Drops every entry rendered with `tag`.
+    pub fn invalidate_tag(&self, tag: &str) -> usize {
+        self.invalidate_entries(|_, page| page.tags.iter().any(|t| t == tag))
+    }
+
+    fn invalidate_entries(&self, matches: impl Fn(&str, &CachedPage) -> bool) -> usize {
         let Ok(mut entries) = self.entries.write() else {
             return 0;
         };
         self.epoch.fetch_add(1, Ordering::AcqRel);
-        let keys: Vec<String> = entries
-            .map
-            .keys()
-            .filter(|key| {
-                let (path, locale) = key_parts(key);
-                matches(path, locale)
-            })
-            .cloned()
-            .collect();
+        let keys: Vec<String> =
+            entries.map.iter().filter(|(key, entry)| matches(key, &entry.page)).map(|(key, _)| key.clone()).collect();
         for key in &keys {
             entries.remove(key);
         }
@@ -234,10 +245,14 @@ impl PageCache {
                     continue;
                 };
                 let response = Response::html(html).header(header::CACHE_CONTROL, cache_control(route.revalidate));
-                let data = route.static_props.then(|| Self::prerendered_props(out_dir, path)).flatten();
+                let state = Self::prerendered_state(out_dir, path);
+                let tags = state.as_ref().map(Self::state_tags).unwrap_or_default();
+                let data =
+                    route.static_props.then(|| state.and_then(|mut s| Some(s.get_mut("data")?.take()))).flatten();
                 let (locale, route_path) = config.split_locale(path);
                 let key = key(route_path, "", locale);
-                let entry = self.entry(&key, &CachedPage { response, data }, route.revalidate.map(Duration::from_secs));
+                let entry =
+                    self.entry(&key, &CachedPage { response, data, tags }, route.revalidate.map(Duration::from_secs));
                 entries.remove(&key);
                 entries.pinned.insert(key.clone());
                 entries.insert(key, entry, self.capacity);
@@ -245,11 +260,15 @@ impl PageCache {
         }
     }
 
-    /// Props stored in the route data file written next to a prerendered page.
-    fn prerendered_props(out_dir: &Path, path: &str) -> Option<Value> {
+    /// The route data file written next to a prerendered page.
+    fn prerendered_state(out_dir: &Path, path: &str) -> Option<Value> {
         let bytes = std::fs::read(out_dir.join(prerender_file(path, "json")?)).ok()?;
-        let mut state: Value = serde_json::from_slice(&bytes).ok()?;
-        Some(state.get_mut("data")?.take())
+        serde_json::from_slice(&bytes).ok()
+    }
+
+    fn state_tags(state: &Value) -> Vec<String> {
+        let tags = state.get("tags").and_then(Value::as_array);
+        tags.into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect()
     }
 
     fn entry(&self, key: &str, page: &CachedPage, ttl: Option<Duration>) -> Entry {
@@ -267,158 +286,5 @@ impl PageCache {
     }
 }
 
-/// What a revalidation call targets.
-pub(crate) enum Target {
-    /// One path, or every path of a route pattern such as `/blog/[slug]`.
-    Path(String),
-    /// A path and everything below it.
-    Prefix(String),
-}
-
-impl Target {
-    fn matches(&self, path: &str) -> bool {
-        match self {
-            Self::Path(target) if target.contains('[') => RoutePattern::parse(target).matches(path).is_some(),
-            Self::Path(target) => same_path(target, path),
-            Self::Prefix(prefix) => {
-                let prefix = prefix.trim_end_matches('/');
-                prefix.is_empty() || same_path(prefix, path) || path.starts_with(&format!("{prefix}/"))
-            }
-        }
-    }
-
-    /// Purges matching entries of `cache`. A locale prefix (`/de/about`) limits the purge to that
-    /// locale; an unprefixed target purges every locale.
-    pub(crate) fn apply(&self, cache: &PageCache) -> usize {
-        let (Self::Path(target) | Self::Prefix(target)) = self;
-        let (locale, rest) = cache.i18n.split(target);
-        let scoped = match self {
-            Self::Path(_) => Self::Path(rest.to_owned()),
-            Self::Prefix(_) => Self::Prefix(rest.to_owned()),
-        };
-        cache.invalidate(|path, entry| locale.is_none_or(|locale| locale == entry) && scoped.matches(path))
-    }
-
-    fn apply_all(&self) -> usize {
-        let caches: Vec<Arc<PageCache>> =
-            CACHES.lock().map(|c| c.iter().filter_map(Weak::upgrade).collect()).unwrap_or_default();
-        caches.iter().map(|cache| self.apply(cache)).sum()
-    }
-}
-
-/// Purges the cached page at `path` (an app path such as `/blog/hello`, without the base path)
-/// so the next request renders it again. A route pattern like `/blog/[slug]` purges all its pages.
-/// Returns the number of purged entries.
-pub fn revalidate_path(path: &str) -> usize {
-    Target::Path(path.to_owned()).apply_all()
-}
-
-/// Purges every cached page at or below `prefix`, e.g. everything under a layout.
-pub fn revalidate_prefix(prefix: &str) -> usize {
-    Target::Prefix(prefix.to_owned()).apply_all()
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn page(body: &str) -> CachedPage {
-        CachedPage { response: Response::html(body.to_owned()), data: None }
-    }
-
-    fn put(cache: &PageCache, path: &str, query: &str, body: &str, ttl: Option<Duration>) {
-        cache.put(key(path, query, "en"), &page(body), ttl, cache.ticket());
-    }
-
-    fn cached(cache: &PageCache, key: &str) -> bool {
-        matches!(cache.get(key), Lookup::Fresh(_))
-    }
-
-    #[test]
-    fn serves_stale_once_per_refresh() {
-        let cache = PageCache::new(1 << 20);
-        put(&cache, "/a", "", "a", Some(Duration::ZERO));
-        assert!(matches!(cache.get("/a?#en"), Lookup::Stale { refresh: true, .. }));
-        assert!(matches!(cache.get("/a?#en"), Lookup::Stale { refresh: false, .. }));
-        put(&cache, "/a", "", "b", Some(Duration::from_secs(60)));
-        assert!(cached(&cache, "/a?#en"));
-        assert!(matches!(cache.get("/b?#en"), Lookup::Miss));
-    }
-
-    #[test]
-    fn invalidates_paths_patterns_and_prefixes() {
-        let cache = PageCache::new(1 << 20);
-        for path in ["/", "/blog", "/blog/a", "/blog/b", "/blogger"] {
-            put(&cache, path, "", path, None);
-        }
-        put(&cache, "/blog/a", "x=1", "q", None);
-        assert_eq!(Target::Path("/blog/a/".into()).apply(&cache), 2);
-        assert_eq!(Target::Path("/blog/[slug]".into()).apply(&cache), 1);
-        assert_eq!(Target::Prefix("/blog".into()).apply(&cache), 1);
-        assert!(cached(&cache, "/blogger?#en"));
-        assert_eq!(Target::Prefix("/".into()).apply(&cache), 2);
-    }
-
-    #[test]
-    fn revalidating_a_path_purges_every_locale() {
-        let cache = PageCache::new(1 << 20);
-        for locale in ["en", "de"] {
-            cache.put(key("/about", "", locale), &page(locale), None, cache.ticket());
-        }
-        assert!(cached(&cache, "/about?#de"));
-        assert_eq!(Target::Path("/about".into()).apply(&cache), 2);
-    }
-
-    #[test]
-    fn revalidating_a_prefixed_path_purges_that_locale() {
-        let locales = vec!["en".into(), "de".into()];
-        let i18n = I18nConfig { locales, default_locale: "en".into(), ..I18nConfig::default() };
-        let cache = PageCache { i18n, ..PageCache::new(1 << 20) };
-        for locale in ["en", "de"] {
-            for path in ["/about", "/blog/a"] {
-                cache.put(key(path, "", locale), &page(locale), None, cache.ticket());
-            }
-        }
-        assert_eq!(Target::Path("/de/about".into()).apply(&cache), 1);
-        assert!(cached(&cache, "/about?#en"));
-        assert_eq!(Target::Path("/EN/blog/[slug]".into()).apply(&cache), 1);
-        assert!(cached(&cache, "/blog/a?#de"));
-        assert_eq!(Target::Prefix("/de".into()).apply(&cache), 1);
-        assert!(cached(&cache, "/about?#en"));
-    }
-
-    #[test]
-    fn evicts_least_recently_used_within_budget() {
-        let body = "x".repeat(100);
-        let cache = PageCache::new(350);
-        for path in ["/a", "/b", "/c"] {
-            put(&cache, path, "", &body, None);
-        }
-        assert!(cached(&cache, "/a?#en"));
-        put(&cache, "/d", "", &body, None);
-        assert!(matches!(cache.get("/b?#en"), Lookup::Miss));
-        for kept in ["/a?#en", "/c?#en", "/d?#en"] {
-            assert!(cached(&cache, kept), "{kept}");
-        }
-        put(&cache, "/huge", "", &"x".repeat(400), None);
-        assert!(matches!(cache.get("/huge?#en"), Lookup::Miss));
-        assert!(cache.entries.read().unwrap().bytes <= 350);
-    }
-
-    #[test]
-    fn keeps_pinned_paths_and_drops_renders_older_than_a_purge() {
-        let cache = PageCache::new(0);
-        cache.entries.write().unwrap().pinned.insert(key("/a", "", "en"));
-        put(&cache, "/a", "", "a", None);
-        put(&cache, "/b", "", "b", None);
-        assert!(cached(&cache, "/a?#en"));
-        assert!(matches!(cache.get("/b?#en"), Lookup::Miss));
-
-        let ticket = cache.ticket();
-        assert_eq!(Target::Path("/a".into()).apply(&cache), 1);
-        cache.put(key("/a", "", "en"), &page("old"), None, ticket);
-        assert!(matches!(cache.get("/a?#en"), Lookup::Miss));
-        put(&cache, "/a", "", "new", None);
-        assert!(cached(&cache, "/a?#en"));
-    }
-}
+mod tests;

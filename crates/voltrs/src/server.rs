@@ -1042,7 +1042,7 @@ impl Server {
         match policy {
             Some(revalidate) if response.status == StatusCode::OK => {
                 response.headers.insert(header::CACHE_CONTROL, cache::cache_control(revalidate));
-                let page = CachedPage { response: response.clone(), data: None };
+                let page = CachedPage { response: response.clone(), data: None, tags: ctx.cache_tags() };
                 self.cache.put(key, &page, revalidate.map(Duration::from_secs), ticket);
             }
             _ if shared => self.cache.release(&key),
@@ -1221,7 +1221,7 @@ impl Server {
         let ticket = self.cache.ticket();
         let page = self.generate(ctx, &build, path, &search, self.mode(Some(ctx), true)).await;
         if page.response.status == StatusCode::OK && !page.incomplete {
-            self.cache.put(key, &page.cached(), Self::ttl(&build, path, &page), ticket);
+            self.cache.put(key, &page.cached(ctx), Self::ttl(&build, path, &page), ticket);
         }
         page
     }
@@ -1241,7 +1241,7 @@ impl Server {
             let page = server.generate(&ctx, &build, &path, &search, server.mode(None, true)).await;
             match page.response.status {
                 StatusCode::OK if !page.incomplete => {
-                    server.cache.put(key, &page.cached(), Self::ttl(&build, &path, &page), ticket)
+                    server.cache.put(key, &page.cached(&ctx), Self::ttl(&build, &path, &page), ticket)
                 }
                 StatusCode::NOT_FOUND => server.cache.remove(&key),
                 status => {
@@ -1285,6 +1285,7 @@ impl Server {
                 if let Some(data) = page.data {
                     state.data = data;
                 }
+                state.tags = ctx.cache_tags();
                 // A page that timed out at build time is left to be rendered on request.
                 let status = if page.incomplete { StatusCode::SERVICE_UNAVAILABLE } else { page.response.status };
                 Prerendered {
@@ -1514,6 +1515,7 @@ impl Server {
             export: crate::config::is_export(),
             slots: BTreeMap::new(),
             retain: false,
+            tags: Vec::new(),
         }
     }
 
@@ -1687,8 +1689,8 @@ impl Server {
 }
 
 impl Page {
-    fn cached(&self) -> CachedPage {
-        CachedPage { response: self.response.clone(), data: self.data.clone() }
+    fn cached(&self, ctx: &Ctx) -> CachedPage {
+        CachedPage { response: self.response.clone(), data: self.data.clone(), tags: ctx.cache_tags() }
     }
 }
 
