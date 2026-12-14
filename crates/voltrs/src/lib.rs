@@ -37,6 +37,8 @@ mod images;
 mod keys;
 mod metadata;
 mod multipart;
+#[cfg(feature = "og")]
+mod og;
 mod response;
 mod server;
 mod slots;

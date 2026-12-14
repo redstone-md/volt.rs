@@ -16,6 +16,8 @@ rust-version.workspace = true
 default = ["images"]
 ## Image optimization endpoint at `/_volt/image`.
 images = ["dep:image", "dep:hyper-rustls", "dep:tower-service", "hyper-util/client-legacy", "hyper-util/http1", "hyper-util/http2"]
+## `ImageResponse` from `volt-rs/og` and `next/og`, rendered with takumi. Needs Rust 1.91 or later.
+og = ["dep:takumi"]
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["rt", "macros"] }
@@ -47,6 +49,7 @@ base64 = { workspace = true }
 ring = { workspace = true }
 hyper-rustls = { workspace = true, optional = true }
 tower-service = { workspace = true, optional = true }
+takumi = { workspace = true, optional = true }
 
 [target.'cfg(all(target_os = "linux", target_env = "gnu"))'.dependencies]
 libc.workspace = true

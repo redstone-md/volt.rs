@@ -266,7 +266,7 @@ async fn webhook(ctx: Ctx) -> Result<StatusCode> {
 
 ## Route handlers
 
-Next.js route handlers work unchanged for code that does not need Node.js: an `app/**/route.ts` (or `.js`) exports functions named after HTTP methods, which take a Web `Request` and return a Web `Response`. They run in the same QuickJS workers that render React.
+Next.js route handlers work unchanged for code that does not need Node.js: an `app/**/route.ts` (or `.tsx`, `.js`, `.jsx`) exports functions named after HTTP methods, which take a Web `Request` and return a Web `Response`. They run in the same QuickJS workers that render React.
 
 ```ts
 // app/api/posts/[id]/route.ts
