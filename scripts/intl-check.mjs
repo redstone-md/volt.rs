@@ -1,6 +1,6 @@
-// Compares the server runtime's Intl (crates/voltrs/src/ssr/intl.js) with Node's ICU on many inputs and
+// Compares the server runtime's Intl (crates/voltrs/src/ssr/intl/) with Node's ICU on many inputs and
 // prints every difference: `node scripts/intl-check.mjs [locale...]`. Exits 1 when any output differs.
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import vm from "node:vm";
 import { CURRENCIES, DATE_FIELDS, LOCALES, TIME_FIELDS, combinations } from "./intl-data.mjs";
 
@@ -15,7 +15,10 @@ const context = vm.createContext({
   },
 });
 vm.runInContext("delete globalThis.Intl;", context);
-vm.runInContext(readFileSync(new URL("intl.js", root), "utf8"), context);
+// The fragments share one function scope, joined in file order as ssr/mod.rs does.
+const parts = readdirSync(new URL("intl/", root)).filter((name) => name.endsWith(".js")).sort();
+const intl = parts.map((name) => readFileSync(new URL(`intl/${name}`, root), "utf8")).join("\n");
+vm.runInContext(`(() => {\n${intl}\n})();`, context);
 const server = context.Intl;
 
 const locales = process.argv.slice(2).length ? process.argv.slice(2) : LOCALES;

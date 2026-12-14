@@ -8,10 +8,12 @@ use serde::{Deserialize, Serialize};
 
 mod i18n;
 mod images;
+mod routing;
 mod server;
 
 pub use i18n::{I18nConfig, LOCALE_COOKIES};
 pub use images::{IMAGE_FORMATS, ImageConfig, RemotePattern, RemoteUrl};
+pub use routing::{Redirect, Rewrite};
 pub use server::{DEFAULT_BOTS, DEFAULT_MAX_WORKERS, ServerConfig};
 
 pub const CONFIG_FILE: &str = "volt.toml";
@@ -106,30 +108,6 @@ impl Default for SeoConfig {
     fn default() -> Self {
         Self { sitemap: true, robots: true, llms: true, disallow: Vec::new() }
     }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Redirect {
-    pub source: String,
-    pub destination: String,
-    #[serde(default)]
-    pub permanent: bool,
-    /// With `[i18n]`, the source also matches below every locale prefix and the destination keeps
-    /// that locale. `false` matches the full path as written.
-    #[serde(default = "matches_locales")]
-    pub locale: bool,
-}
-
-fn matches_locales() -> bool {
-    true
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Rewrite {
-    pub source: String,
-    pub destination: String,
 }
 
 #[derive(Debug)]
