@@ -33,7 +33,9 @@ async function fetchImages(node) {
   return { urls: urls.filter((_, i) => bodies[i]), bodies: bodies.filter(Boolean) };
 }
 
-const bytesOf = (data) => (data instanceof Uint8Array ? data : new Uint8Array(data.buffer ?? data));
+/** Font bytes from an `ArrayBuffer` or any view of one, keeping only the bytes the view covers. */
+const bytesOf = (data) =>
+  ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data);
 
 /** Fails before any header is sent when this server cannot draw images. */
 function ensureRenderer() {
