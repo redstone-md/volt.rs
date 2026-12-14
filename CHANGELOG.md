@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Source files over 300 lines are split into focused modules: the request server, the script engine, the bundler, document assembly, the request context, the client router and the server render protocol. The polyfill and `Intl` scripts of the SSR runtime are kept as numbered fragments that share one function scope, joined at compile time, and `scripts/intl-check.mjs` reads them the same way. Behavior is unchanged.
 - Cache tags: a loader calls `ctx.cache_tag("posts")` to tag the page it renders, and `ctx.revalidate_tag("posts")` or `voltrs::revalidate_tag("posts")` purges every cached page with that tag, prerendered ones included. Like `revalidateTag` in Next.js, the action also tells the client to drop its route data.
 - `generateSitemaps` in `app/sitemap.ts` splits the sitemap into `/sitemap/<id>.xml` parts, with the id passed as a promise as in Next.js 16. `/sitemap.xml` becomes a sitemap index of the parts, `#[sitemap]` providers get their own part at `/sitemap-providers.xml`, unknown ids answer 404, and `volt export` writes every part.
 - `instrumentation.ts` at the project root or in `src/`: each render worker runs `register()` before its first request, and `onRequestError(error, request, context)` reports errors of page renders, route handlers and middleware, as in Next.js 15 and later.

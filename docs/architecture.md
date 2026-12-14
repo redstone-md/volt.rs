@@ -58,7 +58,7 @@ Workers are plain OS threads pulling jobs from a shared queue, so a slow render 
 
 ## Client
 
-The client entry hydrates the document, then owns navigation: links fetch `/_volt/data?path=...` (the route's loader result as JSON), import the route's chunk, resolve metadata and commit the new tree in a transition. Both server and client build the tree with the same code (`volt-rs/internal/router.js`), which is what makes hydration exact.
+The client entry hydrates the document, then owns navigation: links fetch `/_volt/data?path=...` (the route's loader result as JSON), import the route's chunk, resolve metadata and commit the new tree in a transition. Both server and client build the tree with the same code (`volt-rs/internal/tree.js`, used by the router in `volt-rs/internal/router.js`), which is what makes hydration exact.
 
 Routes with a `loading` file in any segment also get a small shell chunk with their segments but no page. On navigation the client matches the URL against the route patterns, and if the data has not arrived when the shell chunk has, it commits the target layouts around a page that suspends (an urgent update, not a transition), so the nearest `loading` boundary shows; the real view replaces it in a transition once the data and the page chunk are there.
 
