@@ -1,7 +1,13 @@
 //! File-system style route patterns: `/blog/[slug]`, `/docs/[...path]`, `/shop/[[...rest]]`.
 
-use percent_encoding::{AsciiSet, CONTROLS, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
+use percent_encoding::{AsciiSet, CONTROLS, percent_decode_str, utf8_percent_encode};
 use serde_json::{Map, Value};
+
+mod path;
+mod table;
+
+pub use path::canonical_path;
+pub use table::Router;
 
 /// Characters escaped inside one path segment.
 const SEGMENT: &AsciiSet = &CONTROLS
@@ -16,45 +22,6 @@ const SEGMENT: &AsciiSet = &CONTROLS
     .add(b'`')
     .add(b'{')
     .add(b'}');
-
-/// Characters a canonical path segment keeps as they are: RFC 3986 `pchar` without `%`.
-const PCHAR: &AsciiSet = &NON_ALPHANUMERIC
-    .remove(b'-')
-    .remove(b'.')
-    .remove(b'_')
-    .remove(b'~')
-    .remove(b'!')
-    .remove(b'$')
-    .remove(b'&')
-    .remove(b'\'')
-    .remove(b'(')
-    .remove(b')')
-    .remove(b'*')
-    .remove(b'+')
-    .remove(b',')
-    .remove(b';')
-    .remove(b'=')
-    .remove(b':')
-    .remove(b'@');
-
-/// One spelling of a URL path: empty and dot segments (percent-encoded ones too) resolved, no trailing slash, and
-/// each segment decoded once and re-encoded, so that decoding it again as [`RoutePattern::matches`] does gives the
-/// same segment. Middleware matchers, `nextUrl` and routing all read this form, which keeps `/dash%62oard` or
-/// `//dashboard` from reaching `/dashboard` past a matcher written for it.
-pub fn canonical_path(path: &str) -> String {
-    let mut segments: Vec<String> = Vec::new();
-    for raw in path.split('/') {
-        let decoded = percent_decode_str(raw).decode_utf8_lossy();
-        match decoded.as_ref() {
-            "" | "." => {}
-            ".." => {
-                segments.pop();
-            }
-            segment => segments.push(utf8_percent_encode(segment, PCHAR).to_string()),
-        }
-    }
-    format!("/{}", segments.join("/"))
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Segment {
@@ -299,138 +266,5 @@ impl RoutePattern {
     }
 }
 
-/// Ordered collection of patterns resolving a path to the most specific match.
-#[derive(Debug, Clone)]
-pub struct Router<T> {
-    routes: Vec<(RoutePattern, T)>,
-}
-
-impl<T> Default for Router<T> {
-    fn default() -> Self {
-        Self { routes: Vec::new() }
-    }
-}
-
-impl<T> Router<T> {
-    pub fn insert(&mut self, pattern: &str, value: T) {
-        self.routes.push((RoutePattern::parse(pattern), value));
-        self.routes.sort_by_key(|(pattern, _)| pattern.specificity());
-    }
-
-    pub fn find(&self, path: &str) -> Option<(&RoutePattern, &T, Params)> {
-        self.routes.iter().find_map(|(pattern, value)| pattern.matches(path).map(|params| (pattern, value, params)))
-    }
-
-    /// The most specific match among the values that `accept` allows.
-    pub fn find_by(&self, path: &str, mut accept: impl FnMut(&T) -> bool) -> Option<(&RoutePattern, &T, Params)> {
-        self.routes
-            .iter()
-            .filter(|(_, value)| accept(value))
-            .find_map(|(pattern, value)| pattern.matches(path).map(|params| (pattern, value, params)))
-    }
-
-    pub fn iter(&self) -> impl Iterator<Item = (&RoutePattern, &T)> {
-        self.routes.iter().map(|(p, v)| (p, v))
-    }
-
-    pub fn len(&self) -> usize {
-        self.routes.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.routes.is_empty()
-    }
-}
-
-impl<T> FromIterator<(String, T)> for Router<T> {
-    fn from_iter<I: IntoIterator<Item = (String, T)>>(iter: I) -> Self {
-        let mut router = Self::default();
-        for (pattern, value) in iter {
-            router.insert(&pattern, value);
-        }
-        router
-    }
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn canonicalizes_paths() {
-        assert_eq!(canonical_path("/dash%62oard"), "/dashboard");
-        assert_eq!(canonical_path("//dashboard//x/"), "/dashboard/x");
-        assert_eq!(canonical_path("/a/./b/../%2e%2E/dashboard"), "/dashboard");
-        assert_eq!(canonical_path("/../.."), "/");
-        assert_eq!(canonical_path("/a%2Fb/caf%c3%a9"), "/a%2Fb/caf%C3%A9");
-        // Decoding once more must not change what the router sees.
-        assert_eq!(canonical_path("/dash%2562oard"), "/dash%2562oard");
-        assert_eq!(canonical_path("/a%5Cb c"), "/a%5Cb%20c");
-        let pattern = RoutePattern::parse("/blog/[slug]");
-        assert_eq!(pattern.matches(&canonical_path("/blog/a%2Fb")).unwrap().get("slug"), Some("a/b"));
-        assert!(RoutePattern::parse("/dashboard").matches(&canonical_path("/dash%2562oard")).is_none());
-    }
-
-    #[test]
-    fn parses_groups_and_params() {
-        assert_eq!(RoutePattern::parse("/(marketing)/blog/[slug]").as_str(), "/blog/[slug]");
-        assert_eq!(RoutePattern::parse("/").as_str(), "/");
-    }
-
-    #[test]
-    fn matches_segments() {
-        let p = RoutePattern::parse("/blog/[slug]");
-        assert_eq!(p.matches("/blog/hello").unwrap().get("slug"), Some("hello"));
-        assert!(p.matches("/blog").is_none());
-        assert!(p.matches("/blog/a/b").is_none());
-        let all = RoutePattern::parse("/docs/[...path]");
-        assert_eq!(all.matches("/docs/a/b").unwrap().get_all("path"), vec!["a", "b"]);
-        assert!(all.matches("/docs").is_none());
-        let opt = RoutePattern::parse("/shop/[[...rest]]");
-        assert!(opt.matches("/shop").is_some());
-        assert_eq!(opt.matches("/shop/x%20y").unwrap().get("rest"), Some("x y"));
-    }
-
-    #[test]
-    fn matches_segments_after_catch_alls() {
-        let icon = RoutePattern::parse("/docs/[...slug]/icon.png");
-        assert_eq!(icon.matches("/docs/a/b/icon.png").unwrap().get_all("slug"), vec!["a", "b"]);
-        assert!(icon.matches("/docs/icon.png").is_none());
-        assert!(icon.matches("/docs/a/b").is_none());
-        let optional = RoutePattern::parse("/shop/[[...rest]]/opengraph-image.png");
-        assert!(optional.matches("/shop/opengraph-image.png").unwrap().get("rest").is_none());
-        assert_eq!(optional.matches("/shop/x/opengraph-image.png").unwrap().get("rest"), Some("x"));
-        assert!(optional.matches("/opengraph-image.png").is_none());
-    }
-
-    #[test]
-    fn prefers_specific_routes() {
-        let router: Router<u8> =
-            [("/[...all]".to_owned(), 0), ("/blog/[slug]".to_owned(), 1), ("/blog/new".to_owned(), 2)]
-                .into_iter()
-                .collect();
-        assert_eq!(*router.find("/blog/new").unwrap().1, 2);
-        assert_eq!(*router.find("/blog/x").unwrap().1, 1);
-        assert_eq!(*router.find("/a/b").unwrap().1, 0);
-        assert_eq!(*router.find_by("/blog/new", |v| *v != 2).unwrap().1, 1);
-        assert!(RoutePattern::parse("/shop/[id]").same_paths(&RoutePattern::parse("/shop/[slug]")));
-        assert!(!RoutePattern::parse("/shop/[id]").same_paths(&RoutePattern::parse("/shop/[...id]")));
-        assert!(!RoutePattern::parse("/shop/new").same_paths(&RoutePattern::parse("/shop/[id]")));
-    }
-
-    #[test]
-    fn builds_hrefs_from_static_params() {
-        let params = Params::from_json(&serde_json::json!({ "slug": "a b", "rest": ["x", 1] })).unwrap();
-        assert_eq!(RoutePattern::parse("/blog/[slug]").href(&params).as_deref(), Some("/blog/a%20b"));
-        assert_eq!(RoutePattern::parse("/[...rest]").href(&params).as_deref(), Some("/x/1"));
-        assert!(RoutePattern::parse("/[id]").href(&params).is_none());
-        assert_eq!(RoutePattern::parse("/shop/[[...all]]").href(&params).as_deref(), Some("/shop"));
-    }
-
-    #[test]
-    fn fills_patterns() {
-        let p = RoutePattern::parse("/blog/[slug]");
-        let params = p.matches("/blog/x").unwrap();
-        assert_eq!(RoutePattern::parse("/posts/[slug]").fill(&params), "/posts/x");
-    }
-}
+mod tests;

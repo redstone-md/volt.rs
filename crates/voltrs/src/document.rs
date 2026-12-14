@@ -58,6 +58,9 @@ pub struct PageState {
     /// Set on a client navigation that only changes slots: the client keeps its current page.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub retain: bool,
+    /// Cache tags of a prerendered page, kept in its route data file so the server can purge it by tag.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
     /// The request a server render reads with `headers()` and `cookies()`. Never serialized with the state,
     /// which is sent to the browser: the renderer receives it beside the state.
     #[serde(skip)]
@@ -384,6 +387,7 @@ mod tests {
             export: false,
             slots: BTreeMap::new(),
             retain: false,
+            tags: Vec::new(),
             request: None,
         };
         let head =

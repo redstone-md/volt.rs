@@ -58,6 +58,8 @@ pub(crate) struct ResponseParts {
     pub revalidate: Vec<String>,
     /// Tells only the client to drop its route data; the shared server cache is left alone.
     pub refresh_client: bool,
+    /// Cache tags of the page being rendered, see [`Ctx::cache_tag`].
+    pub tags: Vec<String>,
 }
 
 impl ResponseParts {
@@ -393,6 +395,25 @@ impl Ctx {
     pub fn revalidate_prefix(&self, prefix: &str) -> usize {
         self.hint(format!("{}/[[...path]]", prefix.trim_end_matches('/')));
         Target::Prefix(prefix.to_owned()).apply(&self.cache)
+    }
+
+    /// Tags the page this request renders, so [`Ctx::revalidate_tag`] or [`crate::revalidate_tag`] can purge
+    /// it later. Call it from loaders that read shared data, such as a list of posts.
+    pub fn cache_tag(&self, tag: &str) {
+        let mut response = self.lock_response();
+        if !response.tags.iter().any(|t| t == tag) {
+            response.tags.push(tag.to_owned());
+        }
+    }
+
+    /// Purges every cached page tagged with `tag` on this server and tells the client to refetch its route data.
+    pub fn revalidate_tag(&self, tag: &str) -> usize {
+        self.refresh_client();
+        Target::Tag(tag.to_owned()).apply(&self.cache)
+    }
+
+    pub(crate) fn cache_tags(&self) -> Vec<String> {
+        self.lock_response().tags.clone()
     }
 
     fn hint(&self, path: String) {

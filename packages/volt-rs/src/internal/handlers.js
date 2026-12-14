@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "../server.js";
 import { accessStatus, readRedirect } from "./errors.js";
+import { handlerRequest, reportError } from "./instrumentation.js";
 import { applyCookies, createRequest, finish, runWithRequest } from "./request.js";
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
@@ -87,6 +88,7 @@ async function handleRoute(handlers, input, store, sink) {
   try {
     response = await handler(request(input, sink.body), context);
   } catch (error) {
+    await reportError(error, handlerRequest(input), { routerKind: "App Router", routePath: input.route, routeType: "route" });
     response = thrown(error);
   }
   if (!(response instanceof Response)) {
@@ -109,6 +111,7 @@ async function runMiddleware(module, input, store, sink) {
   try {
     response = await run(request(input, sink.body), { waitUntil() {} });
   } catch (error) {
+    await reportError(error, handlerRequest(input), { routerKind: "App Router", routePath: "/proxy", routeType: "proxy" });
     response = thrown(error);
   }
   return send(applyCookies(store, response instanceof Response ? response : NextResponse.next()), sink);

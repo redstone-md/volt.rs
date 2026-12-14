@@ -88,7 +88,21 @@ export default function manifest(): MetadataRoute.Manifest {
 }
 ```
 
-`app/sitemap.ts` replaces the automatic list of routes; entries from Rust `#[sitemap]` providers are still appended, and `/llms.txt` lists the same URLs. Relative `url`s resolve against `site.url`. A static file and a script for the same route (`robots.txt` and `robots.ts`) fail the build. `generateSitemaps` (several sitemaps) is not supported.
+`app/sitemap.ts` replaces the automatic list of routes; entries from Rust `#[sitemap]` providers are still appended, and `/llms.txt` lists the same URLs. Relative `url`s resolve against `site.url`. A static file and a script for the same route (`robots.txt` and `robots.ts`) fail the build.
+
+Large sites split the sitemap with `generateSitemaps`, as in Next.js 16: the sitemap function receives each `id` as a promise of a string and is served at `/sitemap/<id>.xml`. Unlike Next.js, `/sitemap.xml` then answers with a sitemap index that lists every part, so `robots.txt` keeps pointing at one URL. `#[sitemap]` providers get a part of their own at `/sitemap-providers.xml`, listed last in the index, so they never push a generated part past the 50,000-URL limit (a part over it logs a warning); unknown ids answer 404, an empty `generateSitemaps` result serves one ordinary sitemap, `/llms.txt` lists the URLs of every part, and `volt export` writes each part to `sitemap/<id>.xml` and the providers' part to `sitemap-providers.xml`.
+
+```ts
+// app/sitemap.ts
+export async function generateSitemaps() {
+  return [{ id: 0 }, { id: 1 }]; // 50,000 URLs per part at most
+}
+
+export default async function sitemap(props: { id: Promise<string> }): Promise<MetadataRoute.Sitemap> {
+  const id = Number(await props.id);
+  return (await products(id * 50_000, 50_000)).map((p) => ({ url: `/product/${p.id}` }));
+}
+```
 
 ## Inserting HTML into the head
 

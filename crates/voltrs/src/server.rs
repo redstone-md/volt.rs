@@ -203,6 +203,9 @@ struct PropsResult {
 #[derive(Deserialize)]
 struct MetadataOutput {
     value: Value,
+    /// Ids returned by `generateSitemaps`, when `app/sitemap.ts` splits the sitemap.
+    #[serde(default)]
+    ids: Option<Vec<String>>,
     #[serde(default)]
     revalidate: Option<u64>,
     #[serde(default)]
@@ -682,7 +685,8 @@ impl Server {
             "/sitemap.xml" => seo.sitemap || source,
             "/llms.txt" => seo.llms,
             "/manifest.webmanifest" => source,
-            _ => false,
+            seo::PROVIDERS_SITEMAP => source && registry::sitemaps().next().is_some(),
+            _ => source && seo::sitemap_id(path).is_some(),
         }
     }
 
@@ -1048,7 +1052,7 @@ impl Server {
         match policy {
             Some(revalidate) if response.status == StatusCode::OK => {
                 response.headers.insert(header::CACHE_CONTROL, cache::cache_control(revalidate));
-                let page = CachedPage { response: response.clone(), data: None };
+                let page = CachedPage { response: response.clone(), data: None, tags: ctx.cache_tags() };
                 self.cache.put(key, &page, revalidate.map(Duration::from_secs), ticket);
             }
             _ if shared => self.cache.release(&key),
@@ -1061,6 +1065,8 @@ impl Server {
     fn seo_source(&self, path: &str) -> Option<MetadataRoute> {
         let route = match path {
             "/llms.txt" if self.config.seo.llms => MetadataRoute::Sitemap,
+            seo::PROVIDERS_SITEMAP => MetadataRoute::Sitemap,
+            _ if seo::sitemap_id(path).is_some() => MetadataRoute::Sitemap,
             _ => MetadataRoute::from_path(path)?,
         };
         self.current().has_route(route).then_some(route)
@@ -1072,8 +1078,10 @@ impl Server {
             return None;
         }
         let source = self.seo_source(path);
+        let id = seo::sitemap_id(path);
+        let id = id.as_deref();
         let output = match source {
-            Some(route) => match self.metadata_route(route).await {
+            Some(route) => match self.metadata_route(route, id).await {
                 Ok(output) => Some(output),
                 Err(error) => return Some(Err(error)),
             },
@@ -1081,6 +1089,7 @@ impl Server {
         };
         let policy = output.as_ref().filter(|o| !o.dynamic && !self.dev).map(|o| o.revalidate);
         // A shared file must not depend on the visitor, so `#[sitemap]` providers then see a bare request.
+        let request = ctx;
         let synthetic;
         let ctx = match policy {
             Some(_) => {
@@ -1089,8 +1098,38 @@ impl Server {
             }
             None => ctx,
         };
-        let value = output.map(|o| o.value);
+        // An empty `generateSitemaps` result serves one ordinary sitemap, so `#[sitemap]` providers stay listed.
+        let (value, ids) = output.map_or((None, None), |o| (Some(o.value), o.ids.filter(|ids| !ids.is_empty())));
         let response = match path {
+            "/sitemap.xml" if let Some(ids) = &ids => Ok(Response::with_type(
+                StatusCode::OK,
+                "application/xml",
+                seo::sitemap_index(&self.config, ids, registry::sitemaps().next().is_some()),
+            )),
+            _ if path == seo::PROVIDERS_SITEMAP || id.is_some() => {
+                let entries = match ids.as_deref() {
+                    Some(_) if path == seo::PROVIDERS_SITEMAP => {
+                        self.sitemap_entries(ctx, Some(Value::Array(Vec::new())), true).await
+                    }
+                    Some(known) if known.iter().any(|known| Some(known.as_str()) == id) => {
+                        self.sitemap_entries(ctx, value, false).await
+                    }
+                    _ => return Some(Ok((not_found_text(), None))),
+                };
+                entries.map(|entries| {
+                    let xml = seo::sitemap(&self.config, &entries);
+                    // Counted after rendering, which lists each entry once per locale.
+                    let urls = xml.matches("<url>").count();
+                    if urls > seo::SITEMAP_LIMIT {
+                        log::warn(&format!("{path} lists {urls} URLs, over the sitemap limit of 50,000"));
+                    }
+                    Response::with_type(StatusCode::OK, "application/xml", xml)
+                })
+            }
+            "/llms.txt" if let Some(ids) = ids => self
+                .split_sitemap_entries(ctx, &ids)
+                .await
+                .map(|entries| Response::text(seo::llms(&self.config, &entries))),
             "/robots.txt" => match value {
                 Some(value) => serde_json::from_value::<Robots>(value)
                     .map(|robots| Response::text(robots.render()))
@@ -1102,25 +1141,48 @@ impl Server {
                 "application/manifest+json",
                 value.unwrap_or_default().to_string(),
             )),
-            "/sitemap.xml" => self.sitemap_entries(ctx, value).await.map(|entries| {
+            "/sitemap.xml" => self.sitemap_entries(ctx, value, true).await.map(|entries| {
                 Response::with_type(StatusCode::OK, "application/xml", seo::sitemap(&self.config, &entries))
             }),
-            _ => {
-                self.sitemap_entries(ctx, value).await.map(|entries| Response::text(seo::llms(&self.config, &entries)))
-            }
+            _ => self
+                .sitemap_entries(ctx, value, true)
+                .await
+                .map(|entries| Response::text(seo::llms(&self.config, &entries))),
         };
+        if policy.is_some() {
+            // Tags the providers set on the bare request belong to the file cached for this one.
+            for tag in ctx.cache_tags() {
+                request.cache_tag(&tag);
+            }
+        }
         Some(response.map(|response| (response, policy)))
     }
 
     /// Evaluates the default export of `app/sitemap.ts`, `app/robots.ts` or `app/manifest.ts`.
-    async fn metadata_route(&self, route: MetadataRoute) -> Result<MetadataOutput> {
-        let output = self.engine.call("metadataRoute", route.name().to_owned()).await?;
+    /// `id` picks one of the sitemaps that `generateSitemaps` splits off.
+    async fn metadata_route(&self, route: MetadataRoute, id: Option<&str>) -> Result<MetadataOutput> {
+        let payload = match id {
+            Some(id) => json!({ "name": route.name(), "id": id }).to_string(),
+            None => route.name().to_owned(),
+        };
+        let output = self.engine.call("metadataRoute", payload).await?;
         Ok(serde_json::from_str(&output)?)
     }
 
+    /// Every URL of a sitemap split by `generateSitemaps`, for `llms.txt`.
+    async fn split_sitemap_entries(&self, ctx: &Ctx, ids: &[String]) -> Result<Vec<SitemapEntry>> {
+        let mut entries = Vec::new();
+        for id in ids {
+            let output = self.metadata_route(MetadataRoute::Sitemap, Some(id)).await?;
+            entries.extend(serde_json::from_value::<Vec<SitemapEntry>>(output.value)?);
+        }
+        entries.extend(self.sitemap_entries(ctx, Some(Value::Array(Vec::new())), true).await?);
+        Ok(entries)
+    }
+
     /// Sitemap URLs: the output of `app/sitemap.ts` when present, else every known path, followed by the
-    /// `#[sitemap]` providers.
-    async fn sitemap_entries(&self, ctx: &Ctx, code: Option<Value>) -> Result<Vec<SitemapEntry>> {
+    /// `#[sitemap]` providers when `providers` is set.
+    async fn sitemap_entries(&self, ctx: &Ctx, code: Option<Value>, providers: bool) -> Result<Vec<SitemapEntry>> {
         let build = self.current();
         let mut entries: Vec<SitemapEntry> = Vec::new();
         if let Some(code) = code {
@@ -1134,7 +1196,7 @@ impl Server {
                 }
             }
         }
-        for provider in registry::sitemaps() {
+        for provider in registry::sitemaps().filter(|_| providers) {
             match (provider.handler)(ctx.clone()).await {
                 Ok(more) => entries.extend(more),
                 Err(error) => log::error(&format!("sitemap provider failed: {}", error.message())),
@@ -1227,7 +1289,7 @@ impl Server {
         let ticket = self.cache.ticket();
         let page = self.generate(ctx, &build, path, &search, self.mode(Some(ctx), true)).await;
         if page.response.status == StatusCode::OK && !page.incomplete && !page.hints.dynamic {
-            self.cache.put(key, &page.cached(), Self::ttl(&build, path, &page), ticket);
+            self.cache.put(key, &page.cached(ctx), Self::ttl(&build, path, &page), ticket);
         }
         page
     }
@@ -1247,7 +1309,7 @@ impl Server {
             let page = server.generate(&ctx, &build, &path, &search, server.mode(None, true)).await;
             match page.response.status {
                 StatusCode::OK if !page.incomplete && !page.hints.dynamic => {
-                    server.cache.put(key, &page.cached(), Self::ttl(&build, &path, &page), ticket)
+                    server.cache.put(key, &page.cached(&ctx), Self::ttl(&build, &path, &page), ticket)
                 }
                 StatusCode::NOT_FOUND => server.cache.remove(&key),
                 status => {
@@ -1291,6 +1353,7 @@ impl Server {
                 if let Some(data) = page.data {
                     state.data = data;
                 }
+                state.tags = ctx.cache_tags();
                 // A page that timed out at build time, or that reads the request, is left to be rendered on request.
                 let deferred = page.incomplete || page.hints.dynamic;
                 let status = if deferred { StatusCode::SERVICE_UNAVAILABLE } else { page.response.status };
@@ -1326,9 +1389,24 @@ impl Server {
     pub(crate) async fn generated_files(&self) -> Vec<(String, Bytes)> {
         let ctx = self.synthetic("/");
         let mut files = Vec::new();
-        for name in ["/robots.txt", "/sitemap.xml", "/llms.txt", "/manifest.webmanifest"] {
-            if let Some(response) = self.seo(&ctx, name).await.filter(|r| r.status == StatusCode::OK) {
-                files.push((name.trim_start_matches('/').to_owned(), response.body));
+        // Each file's request path and its name on disk: split sitemap ids are percent-encoded in the URL only.
+        let mut names: Vec<(String, String)> =
+            ["/robots.txt", "/sitemap.xml", seo::PROVIDERS_SITEMAP, "/llms.txt", "/manifest.webmanifest"]
+                .map(|path| (path.to_owned(), path[1..].to_owned()))
+                .into();
+        if self.seo_source("/sitemap.xml").is_some()
+            && let Ok(MetadataOutput { ids: Some(ids), .. }) = self.metadata_route(MetadataRoute::Sitemap, None).await
+        {
+            names.extend(ids.iter().filter(|id| !id.contains(['/', '\\']) && !id.chars().any(char::is_control)).map(
+                |id| {
+                    let encoded = percent_encoding::utf8_percent_encode(id, percent_encoding::NON_ALPHANUMERIC);
+                    (format!("/sitemap/{encoded}.xml"), format!("sitemap/{id}.xml"))
+                },
+            ));
+        }
+        for (path, file) in names {
+            if let Some(response) = self.seo(&ctx, &path).await.filter(|r| r.status == StatusCode::OK) {
+                files.push((file, response.body));
             }
         }
         files
@@ -1408,6 +1486,7 @@ impl Server {
         // `force-static` pages render once per pathname and are shared with every visitor, so their loader
         // sees a request without query, cookies or headers, as in Next.js.
         let search = if entry.force_static { "" } else { search };
+        let request = ctx;
         let synthetic;
         let ctx = if entry.force_static {
             synthetic = self.synthetic(pathname);
@@ -1418,6 +1497,12 @@ impl Server {
         let data = self.load(ctx, &entry.id, &params).await?;
         let mounted = from.map_or(&[][..], |from| &from.segments[..]);
         let slots = self.slots(ctx, &build, &entry.segments, pathname, false, mounted).await?;
+        if entry.force_static {
+            // Tags set on the shared request still belong to the page cached for this request.
+            for tag in ctx.cache_tags() {
+                request.cache_tag(&tag);
+            }
+        }
         let mut state = self.state(entry.id.clone(), pathname, search, params.to_json(), data, 200, None);
         state.slots = slots;
         Ok(state)
@@ -1537,6 +1622,7 @@ impl Server {
             export: crate::config::is_export(),
             slots: BTreeMap::new(),
             retain: false,
+            tags: Vec::new(),
             request: None,
         }
     }
@@ -1719,8 +1805,8 @@ impl Server {
 }
 
 impl Page {
-    fn cached(&self) -> CachedPage {
-        CachedPage { response: self.response.clone(), data: self.data.clone() }
+    fn cached(&self, ctx: &Ctx) -> CachedPage {
+        CachedPage { response: self.response.clone(), data: self.data.clone(), tags: ctx.cache_tags() }
     }
 }
 
