@@ -2,7 +2,8 @@
 import { AsyncLocalStorage } from "../async-hooks.js";
 import { RequestCookies, ResponseCookies } from "../server.js";
 
-const storage = new AsyncLocalStorage();
+// Shared with the Server Components bundle of `[build] rsc = true`, which has its own copy of this module.
+const storage = (globalThis.__VOLT_REQUEST_STORAGE__ ??= new AsyncLocalStorage());
 
 /** Headers that refuse changes once built, as `headers()` returns them. */
 class ReadonlyHeaders extends Headers {
@@ -65,8 +66,9 @@ export function useRequest(api) {
   const request = storage.getStore();
   if (!request && typeof document !== "undefined") {
     throw new Error(
-      `\`${api}\` only runs on the server: page components also render in the browser until React Server ` +
-        "Components land, so read the request in a route handler, middleware or a Rust loader",
+      `\`${api}\` only runs on the server: page components also render in the browser unless ` +
+        "`[build] rsc = true` makes them Server Components, so read the request in a route handler, middleware " +
+        "or a Rust loader",
     );
   }
   if (!request) throw new Error(`\`${api}\` was called outside a request scope`);

@@ -65,6 +65,9 @@ pub(super) struct PropsResult {
     pub(super) not_found: bool,
     #[serde(default)]
     pub(super) redirect: Option<RenderedRedirect>,
+    /// The Flight payload of an App Router page, with `[build] rsc = true`.
+    #[serde(default)]
+    pub(super) flight: Option<String>,
 }
 
 /// Answer of `__VOLT__.metadataRoute`: the default export and the module's segment config.
