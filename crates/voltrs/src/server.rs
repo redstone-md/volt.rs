@@ -679,6 +679,7 @@ impl Server {
             "/sitemap.xml" => seo.sitemap || source,
             "/llms.txt" => seo.llms,
             "/manifest.webmanifest" => source,
+            seo::PROVIDERS_SITEMAP => source && registry::sitemaps().next().is_some(),
             _ => source && seo::sitemap_id(path).is_some(),
         }
     }
@@ -1058,6 +1059,7 @@ impl Server {
     fn seo_source(&self, path: &str) -> Option<MetadataRoute> {
         let route = match path {
             "/llms.txt" if self.config.seo.llms => MetadataRoute::Sitemap,
+            seo::PROVIDERS_SITEMAP => MetadataRoute::Sitemap,
             _ if seo::sitemap_id(path).is_some() => MetadataRoute::Sitemap,
             _ => MetadataRoute::from_path(path)?,
         };
@@ -1092,25 +1094,28 @@ impl Server {
         // An empty `generateSitemaps` result serves one ordinary sitemap, so `#[sitemap]` providers stay listed.
         let (value, ids) = output.map_or((None, None), |o| (Some(o.value), o.ids.filter(|ids| !ids.is_empty())));
         let response = match path {
-            "/sitemap.xml" if ids.is_some() => Ok(Response::with_type(
+            "/sitemap.xml" if let Some(ids) = &ids => Ok(Response::with_type(
                 StatusCode::OK,
                 "application/xml",
-                seo::sitemap_index(&self.config, ids.as_deref().unwrap_or_default()),
+                seo::sitemap_index(&self.config, ids, registry::sitemaps().next().is_some()),
             )),
-            _ if id.is_some() => match ids.as_deref() {
-                // `#[sitemap]` providers add their entries to the first generated sitemap.
-                Some([first, ..]) if Some(first.as_str()) == id => self.sitemap_entries(ctx, value, true).await,
-                Some(known) if known.iter().any(|known| Some(known.as_str()) == id) => {
-                    self.sitemap_entries(ctx, value, false).await
-                }
-                _ => return Some(Ok((Response::text("Not Found").status(StatusCode::NOT_FOUND), None))),
+            _ if path == seo::PROVIDERS_SITEMAP || id.is_some() => {
+                let entries = match ids.as_deref() {
+                    Some(_) if path == seo::PROVIDERS_SITEMAP => {
+                        self.sitemap_entries(ctx, Some(Value::Array(Vec::new())), true).await
+                    }
+                    Some(known) if known.iter().any(|known| Some(known.as_str()) == id) => {
+                        self.sitemap_entries(ctx, value, false).await
+                    }
+                    _ => return Some(Ok((not_found_text(), None))),
+                };
+                entries.map(|entries| {
+                    if entries.len() > seo::SITEMAP_LIMIT {
+                        log::warn(&format!("{path} lists {} URLs, over the sitemap limit of 50,000", entries.len()));
+                    }
+                    Response::with_type(StatusCode::OK, "application/xml", seo::sitemap(&self.config, &entries))
+                })
             }
-            .map(|entries| {
-                if entries.len() > seo::SITEMAP_LIMIT {
-                    log::warn(&format!("{path} lists {} URLs, over the sitemap limit of 50,000", entries.len()));
-                }
-                Response::with_type(StatusCode::OK, "application/xml", seo::sitemap(&self.config, &entries))
-            }),
             "/llms.txt" if let Some(ids) = ids => self
                 .split_sitemap_entries(ctx, &ids)
                 .await
@@ -1367,9 +1372,10 @@ impl Server {
         let ctx = self.synthetic("/");
         let mut files = Vec::new();
         // Each file's request path and its name on disk: split sitemap ids are percent-encoded in the URL only.
-        let mut names: Vec<(String, String)> = ["/robots.txt", "/sitemap.xml", "/llms.txt", "/manifest.webmanifest"]
-            .map(|path| (path.to_owned(), path[1..].to_owned()))
-            .into();
+        let mut names: Vec<(String, String)> =
+            ["/robots.txt", "/sitemap.xml", seo::PROVIDERS_SITEMAP, "/llms.txt", "/manifest.webmanifest"]
+                .map(|path| (path.to_owned(), path[1..].to_owned()))
+                .into();
         if self.seo_source("/sitemap.xml").is_some()
             && let Ok(MetadataOutput { ids: Some(ids), .. }) = self.metadata_route(MetadataRoute::Sitemap, None).await
         {

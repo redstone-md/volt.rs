@@ -114,6 +114,10 @@ impl MetadataRoute {
 /// The most URLs one sitemap file may list, per the sitemaps.org protocol.
 pub const SITEMAP_LIMIT: usize = 50_000;
 
+/// Where the `#[sitemap]` providers' URLs are served when `generateSitemaps` splits the sitemap: a part of its
+/// own, so they never push a generated part past [`SITEMAP_LIMIT`], at a path no generated id can take.
+pub const PROVIDERS_SITEMAP: &str = "/sitemap-providers.xml";
+
 /// The id of a sitemap that `generateSitemaps` splits off, from its path `/sitemap/<id>.xml`, percent-decoded
 /// as [`sitemap_index`] encodes it.
 pub fn sitemap_id(path: &str) -> Option<String> {
@@ -122,14 +126,19 @@ pub fn sitemap_id(path: &str) -> Option<String> {
     (!id.is_empty() && !id.contains('/')).then(|| id.into_owned())
 }
 
-/// The sitemap index served at `/sitemap.xml` when `app/sitemap.ts` exports `generateSitemaps`.
-pub fn sitemap_index(config: &Config, ids: &[String]) -> String {
+/// The sitemap index served at `/sitemap.xml` when `app/sitemap.ts` exports `generateSitemaps`, listing
+/// [`PROVIDERS_SITEMAP`] last when `providers` is set.
+pub fn sitemap_index(config: &Config, ids: &[String], providers: bool) -> String {
     let mut xml = String::from(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
     );
     for id in ids {
         let id = percent_encoding::utf8_percent_encode(id, percent_encoding::NON_ALPHANUMERIC);
         let url = absolute(config, &format!("/sitemap/{id}.xml"));
+        xml.push_str(&format!("  <sitemap>\n    <loc>{}</loc>\n  </sitemap>\n", escape_xml(&url)));
+    }
+    if providers {
+        let url = absolute(config, PROVIDERS_SITEMAP);
         xml.push_str(&format!("  <sitemap>\n    <loc>{}</loc>\n  </sitemap>\n", escape_xml(&url)));
     }
     xml.push_str("</sitemapindex>\n");

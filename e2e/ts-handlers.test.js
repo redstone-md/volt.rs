@@ -199,6 +199,9 @@ await check("generateSitemaps serves a sitemap index and one sitemap per id", as
   const body = await second.text();
   assert.match(body, /\/products\/1-a<\/loc>/);
   assert.doesNotMatch(body, /\/products\/0-a/);
+  assert.doesNotMatch(await get("/sitemap/0.xml").then((r) => r.text()), /\/catalog</);
+  assert.match(index, /\/sitemap-providers\.xml<\/loc>/);
+  assert.match(await get("/sitemap-providers.xml").then((r) => r.text()), /\/catalog<\/loc>/);
   assert.match(index, /\/sitemap\/top%20deals\.xml<\/loc>/);
   assert.match(await get("/sitemap/top%20deals.xml").then((r) => r.text()), /\/products\/top(%20| )deals-a<\/loc>/);
   assert.equal((await get("/sitemap/9.xml")).status, 404);

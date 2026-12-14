@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `generateSitemaps` in `app/sitemap.ts` splits the sitemap into `/sitemap/<id>.xml` parts, with the id passed as a promise as in Next.js 16. `/sitemap.xml` becomes a sitemap index of the parts, unknown ids answer 404, and `volt export` writes every part.
+- `generateSitemaps` in `app/sitemap.ts` splits the sitemap into `/sitemap/<id>.xml` parts, with the id passed as a promise as in Next.js 16. `/sitemap.xml` becomes a sitemap index of the parts, `#[sitemap]` providers get their own part at `/sitemap-providers.xml`, unknown ids answer 404, and `volt export` writes every part.
 - SSR workers no longer leak memory on every streamed render. React schedules its last flush as a timer after the render promise resolves; workers left that timer queued, so each request kept its render tree alive until the heap reached `memory_limit_mb` and every render failed with a 500. Workers now run due timers once their renders settle. Under `oha -c 64` for 10 s on 4 CPUs, RSS after load drops from 470 MB to 59 MB.
 - Elastic render pool: the server starts with `[server] min_workers` (default 1) QuickJS workers, starts more while requests wait in the queue, up to `[server] workers`, and stops workers above the minimum after `[server] worker_idle_secs` (default 30) without a request. `workers = 0` now means the CPU count up to 4, which keeps the process under 70 MB on many-core machines; set `workers` to go higher. Idle RSS of the default template drops from 30 MB to 18 MB on 4 CPUs.
 - SSR workers start their first garbage collection at 2 MB of heap growth instead of 8 MB. On the default template under `oha -c 256`, peak RSS drops from 71 MB to 59 MB with no measurable change in throughput.

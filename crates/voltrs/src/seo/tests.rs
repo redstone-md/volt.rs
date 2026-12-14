@@ -44,8 +44,10 @@ fn renders_code_robots() {
 #[test]
 fn indexes_generated_sitemaps() {
     let config = Config::default();
-    let xml = sitemap_index(&config, &["0".into(), "a b".into()]);
+    let xml = sitemap_index(&config, &["0".into(), "a b".into()], false);
     assert!(xml.contains("<sitemapindex"));
+    assert!(!xml.contains(PROVIDERS_SITEMAP));
+    assert!(sitemap_index(&config, &["0".into()], true).contains("/sitemap-providers.xml</loc>"));
     assert!(xml.contains("/sitemap/0.xml</loc>"));
     assert!(xml.contains("/sitemap/a%20b.xml</loc>"));
     assert_eq!(sitemap_id("/sitemap/3.xml").as_deref(), Some("3"));
