@@ -23,6 +23,7 @@ streaming = true                  # stream dynamic pages with Suspense; false re
 bots = '(bot|crawler|spider|crawling)\b|slurp|mediapartners|facebookexternalhit|facebookcatalog|embedly|quora link preview|outbrain|pinterest|vkshare|w3c_validator|whatsapp|skypeuripreview|bingpreview|ia_archiver|yandex|baiduspider|lighthouse|google-inspectiontool'
 fetch_allow = []                  # hosts server-side fetch may reach; empty = any host with public addresses only
 fetch_timeout_secs = 10           # time limit of one server-side fetch
+function_source = true            # keep function source for Function.prototype.toString; false saves ~2.5 MB per worker
 
 [build]
 minify = true
@@ -85,6 +86,8 @@ Unknown keys are rejected, so typos fail loudly.
 `[images]` is described in [Styling and assets](styling.md#images). `device_sizes`, `image_sizes` and `qualities` are inlined into the client bundle, so `<Image>` and `/_volt/image` always agree on the accepted widths and qualities; an unknown format, a width outside 1 to 10000, a quality outside 1 to 100, an empty `qualities` list or a remote pattern with another protocol than `http` or `https` fails the build and the server start.
 
 `[server] streaming` and `bots` are described in [Loading UI and streaming](routing.md#loading-ui-and-streaming). The default `bots` pattern above covers the common search engine crawlers and link-preview fetchers (Googlebot, Bingbot, Slurp, facebookexternalhit, Twitterbot, Slackbot, WhatsApp, Lighthouse and others). Setting `bots` replaces it rather than adding to it, so extend the default when you only need one more agent; an empty string streams to every client. An invalid pattern fails `volt build` and the server start.
+
+`function_source` keeps the source text of the server bundle's functions in each worker, so `String(fn)` and `fn.toString()` return the code during SSR, as in Node. Libraries such as `next-themes` build inline scripts that way. QuickJS keeps a copy of that text per function, about 2.5 MB per worker (11 MB for four workers under load, which is what 0.0.4 and earlier used too); set it to `false` to save that memory when no server code stringifies functions, and `toString` then returns `[native code]`.
 
 `fetch_allow` and `fetch_timeout_secs` govern `fetch` in route handlers, middleware and server rendering, see [fetch on the server](data.md#fetch-on-the-server). Entries are host names (`api.example.com`), wildcards for subdomains (`*.example.com`), a host with a port (`localhost:4000`) or `*`; a listed host may resolve to private addresses, the default empty list only reaches public ones.
 

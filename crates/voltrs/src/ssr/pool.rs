@@ -174,8 +174,9 @@ globalThis.__VOLT__ = {
         let bundle = dir.join("server.js");
         std::fs::write(&bundle, BUNDLE).unwrap();
         let size = PoolSize { min: 1, max: 3, idle: Duration::from_millis(200) };
+        let fetch = FetchOptions::default();
         let options =
-            EngineOptions { bundle, size, memory_limit: 32 * 1024 * 1024, dev: false, fetch: FetchOptions::default() };
+            EngineOptions { bundle, size, memory_limit: 32 * 1024 * 1024, dev: false, fetch, function_source: true };
         let engine = Engine::start(options).unwrap();
         assert_eq!(engine.workers(), 1);
 

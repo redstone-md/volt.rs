@@ -32,6 +32,9 @@ pub struct ServerConfig {
     pub fetch_allow: Vec<String>,
     /// Time limit of one `fetch` in server code, in seconds.
     pub fetch_timeout_secs: u64,
+    /// Keeps the source text of server bundle functions, which `Function.prototype.toString` returns. `false`
+    /// saves about 2.5 MB of heap per worker, but `String(fn)` then gives `[native code]`.
+    pub function_source: bool,
 }
 
 /// Render workers used when `[server] workers` is `0` on machines with more CPUs. Each worker is a QuickJS
@@ -57,6 +60,7 @@ impl Default for ServerConfig {
             bots: DEFAULT_BOTS.into(),
             fetch_allow: Vec::new(),
             fetch_timeout_secs: 10,
+            function_source: true,
         }
     }
 }

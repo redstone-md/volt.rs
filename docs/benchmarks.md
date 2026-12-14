@@ -27,7 +27,7 @@ Numbers in the README come from the setup below. They compare frameworks, not ha
 
 ## Results (unreleased, memory work)
 
-Measured on a machine of the same spec with the `default` template, after the SSR leak fix, the elastic worker pool and bytecode loading. Release build (fat LTO), load generator on the same machine. Versions 0.0.2 to 0.0.4 leaked about 20 KB per streamed render, so their memory under sustained load grew until renders failed; they are not listed.
+Measured on a machine of the same spec with the `default` template, after the SSR leak fix, the elastic worker pool and bytecode loading. Release build (fat LTO), load generator on the same machine. Versions 0.0.2 to 0.0.4 leaked about 20 KB per streamed render, so their memory under sustained load grew until renders failed; they are not listed. These numbers are from 0.0.5, which compiled the bundle without function source; since then workers keep it by default for `Function.prototype.toString`, about 2.5 MB more per worker (11 MB with four workers under load), and `[server] function_source = false` gives these numbers back.
 
 | Metric | volt.rs (unreleased) |
 | --- | ---: |
