@@ -1,3 +1,4 @@
+"use client";
 import { createElement as h, forwardRef, useCallback, useRef, useState } from "react";
 import { preload as preloadResource } from "react-dom";
 import { BASE_PATH, IMAGE_OPTIMIZATION, IMAGES, endpoint } from "./internal/config.js";

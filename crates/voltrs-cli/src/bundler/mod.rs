@@ -36,10 +36,13 @@ mod generated;
 mod options;
 mod plugin;
 mod routes;
+mod rsc;
 
 use generated::*;
 pub use plugin::is_script;
 use plugin::*;
+pub use rsc::RscBuild;
+use rsc::*;
 
 const CLIENT_ENTRY: &str = "volt:client";
 const SERVER_ENTRY: &str = "volt:server";
@@ -115,6 +118,8 @@ pub struct Bundle<'a> {
     instrumentation: Option<PathBuf>,
     dev: bool,
     assets: Assets,
+    /// The Server Components build, with `[build] rsc = true`, which the other builds depend on.
+    rsc: Option<RscBuild>,
 }
 
 /// What the bundles share with the CSS and font steps of the same build.
@@ -132,7 +137,18 @@ impl<'a> Bundle<'a> {
         let middleware = Middleware::find(&project.root)?;
         let instrumentation =
             ["", "src"].iter().find_map(|dir| crate::routes::find_file(&project.root.join(dir), "instrumentation"));
-        Ok(Self { project, routes, document, metadata_routes, handlers, middleware, instrumentation, dev, assets })
+        Ok(Self {
+            project,
+            routes,
+            document,
+            metadata_routes,
+            handlers,
+            middleware,
+            instrumentation,
+            dev,
+            assets,
+            rsc: None,
+        })
     }
 
     pub fn handlers(&self) -> &[Handler] {
@@ -143,10 +159,10 @@ impl<'a> Bundle<'a> {
         self.middleware.as_ref()
     }
 
-    async fn run(&self, entry: &str, client: bool, shared: Arc<Shared>, write: bool) -> Result<Vec<Output>> {
+    async fn run(&self, options: BundlerOptions, shared: Arc<Shared>, write: bool) -> Result<Vec<Output>> {
         let plugin = rolldown::plugin::__inner::Pluginable::new_shared(VoltPlugin(shared.clone()));
-        let mut bundler = Bundler::with_plugins(self.options(entry, client), vec![plugin])
-            .map_err(|e| anyhow!(crate::util::diagnostics(&e)))?;
+        let mut bundler =
+            Bundler::with_plugins(options, vec![plugin]).map_err(|e| anyhow!(crate::util::diagnostics(&e)))?;
         let output = if write { bundler.write().await } else { bundler.generate().await };
         let output = output.map_err(|e| anyhow!(shared.explain(crate::util::diagnostics(&e))))?;
         let unresolved: Vec<String> = output
@@ -167,7 +183,7 @@ impl<'a> Bundle<'a> {
     /// Builds the server bundle evaluated by QuickJS. Also reports CSS in execution order.
     pub async fn server(&self) -> Result<ServerBundle> {
         let shared = self.shared(false);
-        let assets = self.run(SERVER_ENTRY, false, shared.clone(), false).await?;
+        let assets = self.run(self.options(SERVER_ENTRY, false), shared.clone(), false).await?;
         let chunk = assets
             .iter()
             .find_map(|a| match a {
@@ -175,21 +191,27 @@ impl<'a> Bundle<'a> {
                 Output::Asset(_) => None,
             })
             .context("server bundle produced no chunk")?;
+        // The Server Components bundle runs first: the server bundle reads the routes it installs.
+        let code = match &self.rsc {
+            Some(rsc) => format!("{}\n{}", rsc.code, chunk.code),
+            None => chunk.code.to_string(),
+        };
         let dir = self.project.server_dir();
         crate::util::reset_dir(&dir)?;
-        let file = format!("server-{}.js", hash(chunk.code.as_bytes()));
-        std::fs::write(dir.join(&file), &chunk.code)?;
+        let file = format!("server-{}.js", hash(code.as_bytes()));
+        std::fs::write(dir.join(&file), &code)?;
 
-        let mut collected = shared.css.lock().map(|c| c.clone()).unwrap_or_default();
-        let mut css: Vec<Stylesheet> = Vec::new();
-        let order = shared.order.lock().map(|o| o.clone()).unwrap_or_default();
-        for id in &order {
-            if let Some(sheet) = collected.remove(strip_query(id)) {
-                css.push(sheet);
+        let mut css: Vec<(String, Stylesheet)> = self.rsc.as_ref().map(|r| r.css.clone()).unwrap_or_default();
+        for (id, sheet) in ordered_css(&shared) {
+            if !css.iter().any(|(seen, _)| *seen == id) {
+                css.push((id, sheet));
             }
         }
-        css.extend(collected.into_values());
-        let fonts = shared.preload_fonts.lock().map(|f| f.clone()).unwrap_or_default();
+        let css = css.into_iter().map(|(_, sheet)| sheet).collect();
+        let mut fonts = shared.preload_fonts.lock().map(|f| f.clone()).unwrap_or_default();
+        if let Some(rsc) = self.rsc.as_ref().filter(|r| !r.fonts.is_empty()) {
+            fonts = rsc.fonts.clone();
+        }
         Ok(ServerBundle { file: format!("server/{file}"), css, fonts })
     }
 
@@ -197,7 +219,7 @@ impl<'a> Bundle<'a> {
     pub async fn client(&self) -> Result<ClientBundle> {
         crate::util::reset_dir(&self.project.static_dir().join("js"))?;
         let shared = self.shared(true);
-        let assets = self.run(CLIENT_ENTRY, true, shared.clone(), true).await?;
+        let assets = self.run(self.options(CLIENT_ENTRY, true), shared.clone(), true).await?;
         let chunks: HashMap<&str, &rolldown_common::OutputChunk> = assets
             .iter()
             .filter_map(|a| match a {

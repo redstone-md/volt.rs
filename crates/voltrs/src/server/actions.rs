@@ -148,12 +148,19 @@ impl Server {
         route.static_props && !self.loaders.contains_key(&route.id)
     }
 
-    /// Runs the Pages Router data functions of the resolved route for a client navigation.
+    /// Runs the Pages Router data functions of the resolved route for a client navigation, or renders the
+    /// Server Components payload of an App Router page with `[build] rsc = true`.
     pub(super) async fn with_props(&self, mut state: PageState) -> Result<PageState> {
-        if !self.current().manifest.route(&state.route).is_some_and(|r| r.pages) {
+        let pages = self.current().manifest.route(&state.route).is_some_and(|r| r.pages);
+        if !pages && !self.config.build.rsc {
             return Ok(state);
         }
-        let output = self.engine.call("props", serde_json::to_string(&state)?).await?;
+        // Server Components may read the request (`headers()`, `cookies()`), which travels beside the state.
+        let mut payload = serde_json::to_value(&state)?;
+        if let Some(request) = &state.request {
+            payload["request"] = serde_json::to_value(request.as_ref())?;
+        }
+        let output = self.engine.call("props", payload.to_string()).await?;
         let result: PropsResult = serde_json::from_str(&output)?;
         if result.not_found {
             return Err(Error::not_found());
@@ -162,6 +169,7 @@ impl Server {
             return Err(Error::redirect(redirect.location));
         }
         state.data = result.data.unwrap_or(Value::Null);
+        state.flight = result.flight;
         Ok(state)
     }
 }

@@ -4,6 +4,7 @@ import { Fragment, createElement as h } from "react";
 import { renderToReadableStream, renderToString } from "react-dom/server";
 import DefaultDocument, { DocumentContext } from "../document.js";
 import { ACCESS_FIELDS, accessStatus, isNotFound, readRedirect } from "./errors.js";
+import { flightScript } from "./flight.js";
 import { pageRequest, reportError } from "./instrumentation.js";
 import { localeFields, resolveProps } from "./pages.js";
 import { createRequest, finish, runWithRequest } from "./request.js";
@@ -68,9 +69,11 @@ async function renderView(routes, state, mode, sink, fields = {}) {
   const inserted = insertedHTML();
   const element = inserted.wrap(h(App, { routes, initial }));
   const status = state.status ?? 200;
+  // With Server Components, the browser hydrates from the same payload.
+  const head = () => inserted.head() + (initial.flight ? flightScript(initial.flight) : "");
   if (mode === "string") {
     const html = renderToString(element);
-    return { html, head: inserted.head(), status, ...fields };
+    return { html, head: head(), status, ...fields };
   }
   let raised = null;
   const reports = [];
@@ -97,7 +100,7 @@ async function renderView(routes, state, mode, sink, fields = {}) {
   }
   const incomplete = controller.signal.aborted;
   const dynamic = state[REQUEST]?.dynamic ?? false;
-  const shell = { status, route: state.route, incomplete, head: inserted.head(), dynamic, ...fields };
+  const shell = { status, route: state.route, incomplete, head: head(), dynamic, ...fields };
   if (!sink.shell(JSON.stringify(shell))) {
     controller.abort();
     return null;

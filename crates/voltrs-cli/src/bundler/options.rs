@@ -2,6 +2,18 @@ use super::*;
 
 impl<'a> Bundle<'a> {
     pub(super) fn shared(&self, client: bool) -> Arc<Shared> {
+        let entry = if client { CLIENT_ENTRY } else { SERVER_ENTRY };
+        self.shared_with(client, self.modules(client), entry, false)
+    }
+
+    /// `rsc`: the Server Components build, which replaces `'use client'` modules with client references.
+    pub(super) fn shared_with(
+        &self,
+        client: bool,
+        modules: HashMap<String, String>,
+        entry: &str,
+        rsc: bool,
+    ) -> Arc<Shared> {
         // The App Router root layout wraps every app page; `_app` plays that role in the Pages Router.
         let root_layout = self
             .routes
@@ -15,7 +27,9 @@ impl<'a> Bundle<'a> {
                 Module::Builtin(_) => None,
             });
         Arc::new(Shared {
-            modules: self.modules(client),
+            modules,
+            entry: entry.to_owned(),
+            clients: rsc.then(Mutex::default),
             css: Mutex::default(),
             media: self.assets.media.clone(),
             styles: self.assets.styles.clone(),

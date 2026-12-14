@@ -43,7 +43,7 @@ volt keeps the App Router and Pages Router file layouts, the component APIs and 
 | `fetch(url, { next: { tags } })`, `cacheTag()`, `revalidateTag()` | `ctx.cache_tag("posts")` in the loader, `ctx.revalidate_tag("posts")` / `voltrs::revalidate_tag("posts")` in an action |
 | `useActionState`, `useFormStatus` | same; `volt-rs/actions` also exports a `useActionState` that returns action errors |
 | `formData.get("file")` in an action | a `File` field in the action input, or `ctx.multipart()` |
-| `cookies()`, `headers()` in a page component | `ctx.cookie()`, `ctx.header()`, `ctx.set_cookie()` in its Rust loader, until React Server Components land |
+| `cookies()`, `headers()` in a page component | the same in Server Components with `[build] rsc = true`; otherwise `ctx.cookie()`, `ctx.header()`, `ctx.set_cookie()` in its Rust loader |
 
 ## Example
 
@@ -81,7 +81,7 @@ export default function Post({ data }: PageProps<"/posts/[id]">) {
 
 ## Not supported yet
 
-- React Server Components. Every component renders on the server (streaming Suspense boundaries) and hydrates in the browser; data that needs the server comes from Rust loaders, which run before rendering starts.
+- React Server Components are experimental behind `[build] rsc = true` ([details](server-components.md)), without Server Actions (`'use server'`) and streaming of Server Components yet. Without the flag, every component renders on the server (streaming Suspense boundaries) and hydrates in the browser; data that needs the server comes from Rust loaders, which run before rendering starts.
 - Intercepting routes in `volt export` builds (client navigations render the original route) and `metadata` from slot pages.
 - `generateImageMetadata` and the `emoji` option of `ImageResponse`; edge runtime, Node.js APIs in route handlers and middleware (`fs`, `Buffer`, `node:crypto`, npm packages that need them).
 - `force-static` handlers with params (`generateStaticParams`) and `revalidate` on handlers; `waitUntil` work after the response; the `fetch` cache and `next.revalidate`. Middleware does not run for server actions, which must check auth themselves.

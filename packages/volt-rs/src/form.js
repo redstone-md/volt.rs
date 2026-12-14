@@ -1,3 +1,4 @@
+"use client";
 import { createContext, createElement as h, forwardRef, useContext, useTransition } from "react";
 import { endpoint } from "./internal/config.js";
 import { getRouter } from "./internal/router.js";

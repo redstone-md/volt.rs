@@ -3,6 +3,10 @@ use super::*;
 #[derive(Debug)]
 pub(super) struct Shared {
     pub(super) modules: HashMap<String, String>,
+    /// The virtual entry of the build.
+    pub(super) entry: String,
+    /// `'use client'` modules by id, recorded by the Server Components build, which alone sets this.
+    pub(super) clients: Option<Mutex<BTreeMap<String, String>>>,
     /// Stylesheets seen while loading, keyed by module id; ordered later by module evaluation order.
     pub(super) css: Mutex<BTreeMap<String, Stylesheet>>,
     pub(super) media: Media,
@@ -173,6 +177,15 @@ impl Plugin for VoltPlugin {
             return Ok(None);
         }
         let id = strip_query(args.id);
+        if let Some(clients) = &self.0.clients
+            && let Some(names) = client_exports(id, args.code)?
+        {
+            let reference = client_id(&self.0.root, id);
+            if let Ok(mut clients) = clients.lock() {
+                clients.insert(reference.clone(), id.to_owned());
+            }
+            return Ok(Some(HookTransformOutput { code: Some(client_stub(&reference, &names)), ..Default::default() }));
+        }
         let kept = stylesheet_imports(id, args.code);
         let mut transformed = match crate::fonts::transform(&self.0.fonts, id, args.code)? {
             Some(mut transformed) => {
@@ -227,7 +240,7 @@ impl Plugin for VoltPlugin {
         if let Ok(mut preload) = self.0.preload_fonts.lock() {
             *preload = fonts;
         }
-        let order = execution_order(ctx, &format!("\0{SERVER_ENTRY}"), true);
+        let order = execution_order(ctx, &format!("\0{}", self.0.entry), true);
         if let Ok(mut recorded) = self.0.order.lock() {
             *recorded = order;
         }
