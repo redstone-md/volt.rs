@@ -25,7 +25,7 @@
     "./script": { "types": "./src/script.d.ts", "default": "./src/script.js" },
     "./head": { "types": "./src/head.d.ts", "default": "./src/head.js" },
     "./form": { "types": "./src/form.d.ts", "default": "./src/form.js" },
-    "./actions": { "types": "./src/actions.d.ts", "default": "./src/actions.js" },
+    "./actions": { "types": "./src/actions.d.ts", "react-server": "./src/actions.server.js", "default": "./src/actions.js" },
     "./seo": { "types": "./src/seo.d.ts", "default": "./src/seo.js" },
     "./dynamic": { "types": "./src/dynamic.d.ts", "default": "./src/dynamic.js" },
     "./cache": { "types": "./src/cache.d.ts", "default": "./src/cache.js" },

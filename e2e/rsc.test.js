@@ -40,6 +40,7 @@ await check("client components hydrate and keep state", async () => {
 await check("client navigation renders the next page from its payload and keeps the layout", async () => {
   await page.click("a[href='/about']");
   await page.locator("#about", { hasText: "About a+b" }).waitFor();
+  await page.locator("#action-error", { hasText: "ActionError 409" }).waitFor();
   assert.equal(await page.title(), "About from the server");
   await page.locator("#visits", { hasText: "visits 1" }).waitFor();
   await page.click("a[href='/']");
