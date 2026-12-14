@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "../server.js";
 import { accessStatus, readRedirect } from "./errors.js";
 import { handlerRequest, reportError } from "./instrumentation.js";
+import { applyCookies, createRequest, finish, runWithRequest } from "./request.js";
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
@@ -60,9 +61,18 @@ function request(input, body) {
   return new NextRequest(input.url, init);
 }
 
-/** Runs the `route.ts` handler of `input.route` for one request. */
-export async function handle(handlers, payload, sink) {
+/** Runs `run(input)` with the request of `input` current, for `next/headers` and `after()`. */
+function withRequest(payload, run) {
   const input = JSON.parse(payload);
+  const request = createRequest(input.headers, true);
+  return runWithRequest(request, () => run(input, request)).finally(() => finish(request));
+}
+
+/** Runs the `route.ts` handler of `input.route` for one request. */
+export const handle = (handlers, payload, sink) =>
+  withRequest(payload, (input, store) => handleRoute(handlers, input, store, sink));
+
+async function handleRoute(handlers, input, store, sink) {
   const module = handlers[input.route];
   if (!module) throw new Error(`no route handler for ${input.route}`);
   const methods = allowed(module);
@@ -84,12 +94,14 @@ export async function handle(handlers, payload, sink) {
   if (!(response instanceof Response)) {
     throw new TypeError(`${input.method} ${input.route} did not return a Response`);
   }
-  return send(response, sink);
+  return send(applyCookies(store, response), sink);
 }
 
 /** Runs `middleware.ts` for one request; a matcher JavaScript must evaluate is tested first. */
-export async function middleware(module, payload, sink) {
-  const input = JSON.parse(payload);
+export const middleware = (module, payload, sink) =>
+  withRequest(payload, (input, store) => runMiddleware(module, input, store, sink));
+
+async function runMiddleware(module, input, store, sink) {
   if (input.matchers?.length && !input.matchers.some((source) => new RegExp(source).test(input.path))) {
     return send(NextResponse.next(), sink);
   }
@@ -102,7 +114,7 @@ export async function middleware(module, payload, sink) {
     await reportError(error, handlerRequest(input), { routerKind: "App Router", routePath: "/proxy", routeType: "proxy" });
     response = thrown(error);
   }
-  return send(response instanceof Response ? response : NextResponse.next(), sink);
+  return send(applyCookies(store, response instanceof Response ? response : NextResponse.next()), sink);
 }
 
 /** Route segment config of every handler, read by `volt build`. */

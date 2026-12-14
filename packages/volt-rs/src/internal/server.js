@@ -5,9 +5,17 @@ import { ACCESS_FIELDS, accessStatus, isNotFound, readRedirect } from "./errors.
 import { configs, handle, middleware } from "./handlers.js";
 import { afterRegister, instrument, pageRequest, reportError } from "./instrumentation.js";
 import { localeFields, resolveProps, staticPaths } from "./pages.js";
+import { createRequest, finish, runWithRequest } from "./request.js";
 import { App, ERROR_ROUTE, NOT_FOUND_ROUTE, ServerInsertedHTMLContext, createView } from "./router.js";
 
 const isPages = (route) => route?.kind === "pages";
+
+/**
+ * The request a page state renders for. A symbol key survives the `{ ...state }` copies and is never
+ * serialized, so the request reaches the render result without the async context, which apps that do not
+ * use it go without.
+ */
+const REQUEST = Symbol("request");
 
 async function loadRoute(routes, id) {
   const entry = routes[id] ?? routes[NOT_FOUND_ROUTE];
@@ -87,7 +95,8 @@ async function renderView(routes, state, mode, sink, fields = {}) {
     throw raised;
   }
   const incomplete = controller.signal.aborted;
-  const shell = { status, route: state.route, incomplete, head: inserted.head(), ...fields };
+  const dynamic = state[REQUEST]?.dynamic ?? false;
+  const shell = { status, route: state.route, incomplete, head: inserted.head(), dynamic, ...fields };
   if (!sink.shell(JSON.stringify(shell))) {
     controller.abort();
     return null;
@@ -193,28 +202,43 @@ const renderContext = (state, routerKind) => ({
   renderSource: "server-rendering",
 });
 
-/** A render result as the engine expects it: `""` once it was streamed to the sink. */
-const reply = (rendered) => (rendered === null ? "" : JSON.stringify(rendered));
+/**
+ * A render result as the engine expects it: `""` once it was streamed to the sink. `dynamic` tells the server
+ * the page read the request (`headers()`, `cookies()`, `connection()`), so it must not be cached or prerendered.
+ */
+const reply = (rendered, request) =>
+  rendered === null ? "" : JSON.stringify({ ...rendered, dynamic: request.dynamic });
 
 /**
  * Renders a page state, turning `notFound()` and `redirect()` into the not-found page and a redirect, and a
  * failed error page into `global-error`.
  */
-async function respond(routes, options, payload, mode, sink) {
-  const state = JSON.parse(payload);
+function respond(routes, options, payload, mode, sink) {
+  // The request travels beside the state, which is sent to the browser, and never inside it.
+  const { request: incoming, ...state } = JSON.parse(payload);
+  const request = createRequest(incoming?.headers, false, incoming?.static);
+  state[REQUEST] = request;
+  const rendered = runWithRequest(request, () => respondTo(routes, options, state, mode, sink));
+  return rendered.finally(() => finish(request));
+}
+
+async function respondTo(routes, options, state, mode, sink) {
+  const request = state[REQUEST];
   try {
-    return reply(await renderPage(routes, options, state, mode, sink));
+    return reply(await renderPage(routes, options, state, mode, sink), request);
   } catch (error) {
     const redirect = readRedirect(error);
     if (redirect) return JSON.stringify({ html: "", status: redirect.status, redirect });
     if (isNotFound(error) && state.route !== NOT_FOUND_ROUTE) {
-      return reply(await notFound(routes, options, state, mode, sink));
+      return reply(await notFound(routes, options, state, mode, sink), request);
     }
     // A route that fails to load is still reported, as an App Router error.
     const page = await loadRoute(routes, state.route).catch(() => null);
     const kind = isPages(page) ? "Pages Router" : "App Router";
     await reportError(error, pageRequest(state), renderContext(state, kind));
-    if (await hasGlobalError(routes, state)) return reply(await renderGlobalError(routes, state, mode, sink));
+    if (await hasGlobalError(routes, state)) {
+      return reply(await renderGlobalError(routes, state, mode, sink), request);
+    }
     throw error;
   }
 }

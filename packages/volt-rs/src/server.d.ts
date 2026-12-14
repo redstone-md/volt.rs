@@ -1,4 +1,6 @@
 export { connection } from "./navigation";
+/** Runs `task` after the response is finished, in the request's context. */
+export function after(task: (() => unknown) | Promise<unknown>): void;
 
 /** `request.nextUrl`: a `URL` whose `pathname` leaves out `basePath`, which `href` keeps, as in Next.js. */
 export declare class NextURL extends URL {

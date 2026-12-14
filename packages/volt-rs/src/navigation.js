@@ -61,11 +61,18 @@ export function useServerInsertedHTML(callback) {
   if (register) register(callback);
 }
 
-/** Next.js compatibility no-op: caching follows route exports (`dynamic`, `revalidate`) and Rust loaders. */
-export function unstable_noStore() {}
+/** Renders the page for every request instead of caching or prerendering it, like `connection()`. */
+export function unstable_noStore() {
+  globalThis.__volt_connection?.();
+}
 
-/** Next.js compatibility no-op: resolves immediately. */
-export async function connection() {}
+/**
+ * Renders the page for every request instead of caching or prerendering it. Its request store lives in the
+ * server runtime, which this module, also loaded in the browser, does not import.
+ */
+export async function connection() {
+  globalThis.__volt_connection?.();
+}
 
 /** Active locale: the `[i18n]` locale of the URL, else the default locale, else `[site] language`. */
 export function useLocale() {

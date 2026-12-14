@@ -70,7 +70,7 @@ export function NavLink({ slug, children }: { slug: string; children: React.Reac
 | `revalidate`, `dynamicParams` | See [Static generation](./static-generation.md). |
 | `fetchCache`, `runtime`, `preferredRegion`, `maxDuration` | Accepted and ignored. |
 
-The page's export wins over its layouts'. `unstable_noStore()` (`next/cache`) and `await connection()` (`next/server`) are accepted no-ops; use `dynamic = "force-dynamic"` to opt out of caching.
+The page's export wins over its layouts'. `unstable_noStore()` (`next/cache`) and `await connection()` (`next/server`) called during the server render opt the page out of caching and prerendering, like `dynamic = "force-dynamic"` (see [request context](data.md#request-context-nextheaders-after-and-asynclocalstorage)).
 
 ## Pages and layouts
 

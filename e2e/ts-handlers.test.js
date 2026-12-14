@@ -222,4 +222,31 @@ await check("generateSitemaps serves a sitemap index and one sitemap per id", as
   assert.equal((await get("/sitemap/9.xml")).status, 404);
 });
 
+await check("AsyncLocalStorage and headers() keep each request's context across awaits", async () => {
+  const delays = [40, 5, 25, 0, 15];
+  const answers = await Promise.all(
+    delays.map((delay, i) =>
+      get(`/api/context?id=r${i}&delay=${delay}`, { headers: { "x-trace": `t${i}` } }).then((r) => r.json()),
+    ),
+  );
+  answers.forEach((answer, i) => assert.deepEqual([answer.seen, answer.header, answer.then], [`r${i}`, `t${i}`, `r${i}`]));
+  let logged = [];
+  for (let attempt = 0; attempt < 20 && logged.length < delays.length; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    logged = (await get("/api/after-log").then((r) => r.json())).ids;
+  }
+  assert.deepEqual(logged.toSorted(), delays.map((_, i) => `r${i}:t${i}`), "after() callbacks ran in their request");
+});
+
+await check("cookies() reads the request and sets cookies in route handlers", async () => {
+  const response = await get("/api/flavor", { method: "POST", headers: { cookie: "flavor=lime" } });
+  assert.deepEqual(await response.json(), { before: "lime", after: "mint" });
+  assert.match(response.headers.get("set-cookie"), /^flavor=mint; Path=\/; HttpOnly/);
+});
+
+await check("connection() keeps a cached page rendering per request", async () => {
+  const nonce = async () => (await get("/fresh").then((r) => r.text())).match(/id="nonce">(\w+)</)[1];
+  assert.notEqual(await nonce(), await nonce());
+});
+
 await done();

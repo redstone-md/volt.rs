@@ -21,7 +21,9 @@ use crate::cache::{self, CachedPage, Lookup, PageCache};
 use crate::config::Config;
 use crate::context::{Ctx, RequestParts, State};
 use crate::dev::{EventStream, Hub};
-use crate::document::{Document, ERROR_ROUTE, NOT_FOUND_ROUTE, PageState, Site, SlotState, error_overlay};
+use crate::document::{
+    Document, ERROR_ROUTE, NOT_FOUND_ROUTE, PageState, RenderRequest, Site, SlotState, error_overlay,
+};
 use crate::error::{Error, ErrorKind, Result};
 use crate::flash::ActionFlash;
 use crate::form::FormData;
@@ -179,6 +181,10 @@ struct CacheHints {
     revalidate: Option<u64>,
     #[serde(default, rename = "static")]
     is_static: bool,
+    /// The render read the request (`headers()`, `cookies()`, `connection()`): it is neither cached nor
+    /// prerendered.
+    #[serde(default)]
+    dynamic: bool,
 }
 
 /// Answer of `__VOLT__.props` for a Pages Router data request.
@@ -1282,7 +1288,7 @@ impl Server {
         }
         let ticket = self.cache.ticket();
         let page = self.generate(ctx, &build, path, &search, self.mode(Some(ctx), true)).await;
-        if page.response.status == StatusCode::OK && !page.incomplete {
+        if page.response.status == StatusCode::OK && !page.incomplete && !page.hints.dynamic {
             self.cache.put(key, &page.cached(ctx), Self::ttl(&build, path, &page), ticket);
         }
         page
@@ -1302,7 +1308,7 @@ impl Server {
             let ticket = server.cache.ticket();
             let page = server.generate(&ctx, &build, &path, &search, server.mode(None, true)).await;
             match page.response.status {
-                StatusCode::OK if !page.incomplete => {
+                StatusCode::OK if !page.incomplete && !page.hints.dynamic => {
                     server.cache.put(key, &page.cached(&ctx), Self::ttl(&build, &path, &page), ticket)
                 }
                 StatusCode::NOT_FOUND => server.cache.remove(&key),
@@ -1348,8 +1354,9 @@ impl Server {
                     state.data = data;
                 }
                 state.tags = ctx.cache_tags();
-                // A page that timed out at build time is left to be rendered on request.
-                let status = if page.incomplete { StatusCode::SERVICE_UNAVAILABLE } else { page.response.status };
+                // A page that timed out at build time, or that reads the request, is left to be rendered on request.
+                let deferred = page.incomplete || page.hints.dynamic;
+                let status = if deferred { StatusCode::SERVICE_UNAVAILABLE } else { page.response.status };
                 Prerendered {
                     path: path.to_owned(),
                     status,
@@ -1407,7 +1414,23 @@ impl Server {
 
     async fn resolve_page(&self, ctx: &Ctx, path: &str, search: &str) -> Resolved {
         let resolved = self.resolve(ctx, path, search, Navigation::Hard).await;
-        self.settle(ctx, resolved, path, search)
+        let mut resolved = self.settle(ctx, resolved, path, search);
+        if let Resolved::Page(state) = &mut resolved {
+            state.request = Some(Arc::new(self.render_request(ctx, path)));
+        }
+        resolved
+    }
+
+    /// The request a render of `path` sees through `next/headers`: none for a `force-static` page.
+    fn render_request(&self, ctx: &Ctx, path: &str) -> RenderRequest {
+        if self.current().entry(path).is_some_and(|entry| entry.force_static) {
+            return RenderRequest { headers: Vec::new(), fixed: true };
+        }
+        let headers = ctx
+            .headers()
+            .iter()
+            .filter_map(|(name, value)| Some((name.as_str().to_owned(), value.to_str().ok()?.to_owned())));
+        RenderRequest { headers: headers.collect(), fixed: false }
     }
 
     /// Turns a loader error into a redirect or the error page state, in the request's locale.
@@ -1600,6 +1623,7 @@ impl Server {
             slots: BTreeMap::new(),
             retain: false,
             tags: Vec::new(),
+            request: None,
         }
     }
 
@@ -1632,7 +1656,14 @@ impl Server {
     }
 
     async fn render_once(&self, build: &Build, state: &PageState, mode: RenderMode) -> Result<Page> {
-        let payload = serde_json::to_string(state)?;
+        let payload = match &state.request {
+            Some(request) => {
+                let mut payload = serde_json::to_value(state)?;
+                payload["request"] = serde_json::to_value(request.as_ref())?;
+                payload.to_string()
+            }
+            None => serde_json::to_string(state)?,
+        };
         if mode == RenderMode::String {
             let output = self.engine.call(mode.method(), payload).await?;
             return self.buffered(build, state, &output);
@@ -1715,6 +1746,7 @@ impl Server {
                 && status == StatusCode::OK
                 && !rendered.incomplete
                 && !r.id.starts_with("/_")
+                && !hints.dynamic
                 && (r.is_cached() || hints.is_static)
         });
         let cache = match shared {

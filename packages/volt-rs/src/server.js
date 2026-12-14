@@ -1,5 +1,17 @@
 // `next/server`: the request and response types of route handlers and middleware.
+import { currentRequest } from "./internal/request.js";
+
 export { connection } from "./navigation.js";
+
+/**
+ * Runs `task` (a function or a promise) after the response is finished, in the request's context, as Next.js
+ * does. Failures are logged and never reach the response.
+ */
+export function after(task) {
+  const request = currentRequest();
+  if (!request) throw new Error("`after()` was called outside a request scope");
+  request.after.push(task);
+}
 
 /**
  * `request.nextUrl`: a `URL` whose `pathname` leaves out the `basePath`, which `href` and `toString()` keep, as in
