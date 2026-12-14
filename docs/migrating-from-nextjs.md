@@ -12,7 +12,7 @@ volt keeps the App Router and Pages Router file layouts, the component APIs and 
 | `generateSitemaps` in `app/sitemap.ts` | same URLs (`/sitemap/<id>.xml`), plus a sitemap index at `/sitemap.xml` |
 | `[slug]`, `[...slug]`, `[[...slug]]`, `(group)`, `_private` | same |
 | `@slot` parallel routes with `default.tsx`, `(.)` / `(..)` / `(...)` intercepting routes | same, see [Routing](./routing.md#parallel-routes) |
-| `next/link`, `next/navigation`, `next/router`, `next/document`, `next/app`, `next/image`, `next/script`, `next/head`, `next/form`, `next/dynamic`, `next/cache`, `next/server`, `next/headers`, `next/web-vitals` | aliased to `volt-rs/*` (`next/cache` only exports `unstable_noStore`; `next/server` exports `NextRequest`, `NextResponse`, `NextURL`, `userAgent`, `connection` and `after`; `node:async_hooks` resolves to volt's `AsyncLocalStorage`) |
+| `next/link`, `next/navigation`, `next/router`, `next/document`, `next/app`, `next/image`, `next/script`, `next/head`, `next/form`, `next/dynamic`, `next/cache`, `next/server`, `next/headers`, `next/og`, `next/web-vitals` | aliased to `volt-rs/*` (`next/cache` only exports `unstable_noStore`; `next/server` exports `NextRequest`, `NextResponse`, `NextURL`, `userAgent`, `connection` and `after`; `node:async_hooks` resolves to volt's `AsyncLocalStorage`) |
 | `app/**/route.ts` route handlers (`GET`, `POST`, ... with `{ params }`, `NextResponse.json`, `redirect`, cookies, binary bodies, `export const dynamic = "force-static"`) | same, run in QuickJS without Node.js APIs, see [Route handlers](./data.md#route-handlers) |
 | `middleware.ts` / `proxy.ts` with `NextResponse.next()`, `redirect()`, `rewrite()`, request header overrides and `config.matcher` | same, after Rust middleware and on client navigations too, see [TypeScript middleware](./data.md#typescript-middleware) |
 | `instrumentation.ts` with `register()` and `onRequestError()` | same, `register()` runs once per render worker, see [instrumentation](./data.md#instrumentation) |
@@ -83,7 +83,7 @@ export default function Post({ data }: PageProps<"/posts/[id]">) {
 
 - React Server Components. Every component renders on the server (streaming Suspense boundaries) and hydrates in the browser; data that needs the server comes from Rust loaders, which run before rendering starts.
 - Intercepting routes in `volt export` builds (client navigations render the original route) and `metadata` from slot pages.
-- `next/og`, edge runtime, Node.js APIs in route handlers and middleware (`fs`, `Buffer`, `node:crypto`, npm packages that need them).
+- `generateImageMetadata` and the `emoji` option of `ImageResponse`; edge runtime, Node.js APIs in route handlers and middleware (`fs`, `Buffer`, `node:crypto`, npm packages that need them).
 - `force-static` handlers with params (`generateStaticParams`) and `revalidate` on handlers; `waitUntil` work after the response; the `fetch` cache and `next.revalidate`. Middleware does not run for server actions, which must check auth themselves.
 - `next/font` metric-adjusted fallback fonts (`adjustFontFallback`) and the Google `axes` option.
 - Pages Router `getInitialProps`, i18n locale domains and `req`/`res` in `getServerSideProps` (see [Pages Router](./pages-router.md#not-supported)).

@@ -27,7 +27,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      - run: cargo build --release -p voltrs-cli --target ${{ matrix.target }}
+      - run: cargo build --release -p voltrs-cli --features og --target ${{ matrix.target }}
       - name: package
         shell: bash
         run: |

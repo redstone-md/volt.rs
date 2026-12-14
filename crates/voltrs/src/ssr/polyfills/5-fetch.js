@@ -223,6 +223,14 @@
       });
     });
   };
+  /** Renders an `ImageResponse` tree (`volt-rs/og`) on the host, which delivers the image like a response. */
+  if (host.og) {
+    g.__volt_og = (request, buffers) =>
+      new Promise((resolve, reject) => {
+        const id = host.og(request, buffers);
+        pending.set(id, { resolve, reject, done: () => {} });
+      });
+  }
   /** Called by the worker when the response of `fetch` request `id` arrived, or the request failed. */
   g.__volt_fetched = (id, head, body, error) => {
     const entry = pending.get(id);

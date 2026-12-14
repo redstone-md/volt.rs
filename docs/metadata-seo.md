@@ -56,7 +56,44 @@ The alt text of `opengraph-image.png` is read from `opengraph-image.alt.txt` nex
 
 Head tags link images as `<url>?<content hash>`, served with `Cache-Control: immutable`; requests without the hash (`/favicon.ico`, crawlers) revalidate with an ETag. Metadata files win over `metadata` exports of the same segment, and a deeper segment's `icons`, `openGraph.images` or `twitter.images` win over a parent's files. Files in `app/` take precedence over `public/` files at the same URL.
 
-Images generated with code (`opengraph-image.tsx` returning `ImageResponse`) are not supported: they need an image renderer that QuickJS does not have. Export the image as a file instead.
+## Generated images: `ImageResponse`
+
+`ImageResponse` from `next/og` (or `volt-rs/og`) draws JSX as a PNG, JPEG or WebP image, for share cards and icons. The tree is converted with [takumi](https://takumi.kane.tw)'s JSX helpers in QuickJS and drawn in Rust by takumi, on a thread of its own, so a render (about 7 ms for a 1200×630 card) never holds a render worker. It supports flexbox and grid layout, gradients, borders, shadows, transforms, `<img>` and `<svg>`, Tailwind classes in a `tw` prop and `<style>` elements.
+
+```tsx
+// app/og/route.tsx
+import { ImageResponse } from "next/og";
+
+export function GET(request: Request) {
+  const title = new URL(request.url).searchParams.get("title") ?? "Acme";
+  return new ImageResponse(
+    <div style={{ display: "flex", width: "100%", height: "100%", alignItems: "center", justifyContent: "center", fontSize: 72 }}>
+      {title}
+    </div>,
+    { width: 1200, height: 630 },
+  );
+}
+```
+
+Options are those of Next.js: `width` and `height` (1200×630 by default), `fonts` (`{ name, data, weight, style }` with the font file's bytes), `status`, `statusText` and `headers`, plus `format` (`"png"`, `"jpeg"` or `"webp"`). Text without a font of its own uses Geist, which is built in. Remote `<img>` sources and `url(...)` backgrounds are fetched through the server's `fetch`, so `[server] fetch_allow` decides which hosts they may come from; one that fails is drawn as nothing. Responses carry `Cache-Control: public, immutable, no-transform, max-age=31536000` (`no-cache, no-store` under `volt dev`), unless `headers` set their own.
+
+Metadata image files can be scripts as well: `opengraph-image`, `twitter-image`, `icon` and `apple-icon` with a `.tsx`, `.ts`, `.jsx` or `.js` extension default-export a function returning an `ImageResponse`. They are served at the file's URL without the extension (`/blog/hello/opengraph-image`), receive `{ params }` in dynamic segments (a promise that also holds the values, as in Next.js 15 and 16), and are linked from the head like image files, with a `?<hash>` of their source. The `alt`, `size` (`{ width, height }`) and `contentType` exports describe the image in the head; like Next.js, volt reads them from the source at build time, so they must be literals.
+
+```tsx
+// app/blog/[slug]/opengraph-image.tsx
+import { ImageResponse } from "next/og";
+
+export const alt = "Acme blog";
+export const size = { width: 1200, height: 630 };
+export const contentType = "image/png";
+
+export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  return new ImageResponse(<div style={{ display: "flex", fontSize: 64 }}>{slug}</div>, size);
+}
+```
+
+Drawing needs the `og` feature of the runtime. Prebuilt `volt` binaries include it; an app with its own Rust server turns it on with `voltrs = { version = "...", features = ["og"] }` (Rust 1.91 or later), which adds about 5 MB to the binary and nothing to memory until an image is drawn. Without it, `ImageResponse` throws an error saying so. `generateImageMetadata`, the `emoji` option and `debug` are not supported yet.
 
 ## Metadata routes in code
 
