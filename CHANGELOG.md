@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.6
 
 - `Function.prototype.toString` returns the source of server bundle functions again. 0.0.5 compiled the bundle to QuickJS bytecode without source text, so `String(fn)` gave `[native code]` during SSR, and `next-themes` put a broken script into every page (`Unexpected identifier 'code'`). The bytecode now keeps function source, which costs about 2.5 MB per worker, as in 0.0.4 (11 MB with four workers under load); `[server] function_source = false` leaves it out for apps that never stringify functions. `.qbc` files written by 0.0.5 are compiled again.
 

@@ -9,6 +9,6 @@ name = "actions-uploads"
 path = "server/main.rs"
 
 [dependencies]
-voltrs = "0.0.5"
+voltrs = "0.0.6"
 
 [workspace]
