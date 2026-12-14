@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- SSR workers no longer leak memory on every streamed render. React schedules its last flush as a timer after the render promise resolves; workers left that timer queued, so each request kept its render tree alive until the heap reached `memory_limit_mb` and every render failed with a 500. Workers now run due timers once their renders settle. Under `oha -c 64` for 10 s on 4 CPUs, RSS after load drops from 470 MB to 59 MB.
+- Elastic render pool: the server starts with `[server] min_workers` (default 1) QuickJS workers, starts more while requests wait in the queue, up to `[server] workers`, and stops workers above the minimum after `[server] worker_idle_secs` (default 30) without a request. `workers = 0` now means the CPU count up to 4, which keeps the process under 70 MB on many-core machines; set `workers` to go higher. Idle RSS of the default template drops from 30 MB to 18 MB on 4 CPUs.
+- SSR workers start their first garbage collection at 2 MB of heap growth instead of 8 MB. On the default template under `oha -c 256`, peak RSS drops from 71 MB to 59 MB with no measurable change in throughput.
+- `forbidden()` and `unauthorized()` from `volt-rs/navigation` and `next/navigation` render the nearest `forbidden.tsx` or `unauthorized.tsx` with status 403 or 401, on the server and after client navigation; without a file, a built-in page renders inside the root layout. Route handlers that throw them answer 403 or 401.
+- Pages rendered with a status other than 200 (a nested `not-found`, `forbidden` or `unauthorized`) are sent with a private `Cache-Control`, even on cached routes.
+- `useLinkStatus()` from `volt-rs/link` and `next/link` reports `{ pending }` for the nearest `<Link>` while the navigation it started is in flight, and `<Link onNavigate>` can cancel a client-side navigation with `event.preventDefault()`.
+- `useReportWebVitals(callback)` from `volt-rs/web-vitals` and `next/web-vitals` reports CLS, FCP, INP, LCP and TTFB through the `web-vitals` library.
+- SSR workers run the server bundle, the polyfills and `Intl` from QuickJS bytecode compiled once per process, without the source text. A worker started by the pool or after a dev reload evaluates the bundle in about 1 ms instead of 27 ms, and each heap is about 1.9 MB smaller. `Function.prototype.toString` returns no source for functions of the server bundle.
+
 ## 0.0.4
 
 - Guards: `#[action(guard = signed_in)]`, `#[loader("/admin", guard = signed_in, guard = admin)]` and `#[get("/api/x", guard = ...)]` run `async fn(&Ctx) -> Result<()>` checks in order before the handler (before an action's input is decoded); the first error answers the request.

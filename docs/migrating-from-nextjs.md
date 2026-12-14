@@ -6,12 +6,12 @@ volt keeps the App Router and Pages Router file layouts, the component APIs and 
 
 | Next.js | volt |
 | --- | --- |
-| `app/**/page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, `global-error.tsx`, `not-found.tsx`, `template.tsx` | same |
+| `app/**/page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, `global-error.tsx`, `not-found.tsx`, `forbidden.tsx`, `unauthorized.tsx`, `template.tsx` | same; `forbidden()` and `unauthorized()` need no `authInterrupts` flag |
 | `favicon.ico`, `icon.*`, `apple-icon.*`, `opengraph-image.*`, `twitter-image.*`, `manifest.json`, `robots.txt`, `sitemap.xml` files | same (image files only: no `opengraph-image.tsx`) |
 | `app/sitemap.ts`, `app/robots.ts`, `app/manifest.ts` | same, plus Rust `#[sitemap]` providers |
 | `[slug]`, `[...slug]`, `[[...slug]]`, `(group)`, `_private` | same |
 | `@slot` parallel routes with `default.tsx`, `(.)` / `(..)` / `(...)` intercepting routes | same, see [Routing](./routing.md#parallel-routes) |
-| `next/link`, `next/navigation`, `next/router`, `next/document`, `next/app`, `next/image`, `next/script`, `next/head`, `next/form`, `next/dynamic`, `next/cache`, `next/server` | aliased to `volt-rs/*` (`next/cache` only exports `unstable_noStore`; `next/server` exports `NextRequest`, `NextResponse`, `NextURL`, `userAgent` and `connection`) |
+| `next/link`, `next/navigation`, `next/router`, `next/document`, `next/app`, `next/image`, `next/script`, `next/head`, `next/form`, `next/dynamic`, `next/cache`, `next/server`, `next/web-vitals` | aliased to `volt-rs/*` (`next/cache` only exports `unstable_noStore`; `next/server` exports `NextRequest`, `NextResponse`, `NextURL`, `userAgent` and `connection`) |
 | `app/**/route.ts` route handlers (`GET`, `POST`, ... with `{ params }`, `NextResponse.json`, `redirect`, cookies, binary bodies, `export const dynamic = "force-static"`) | same, run in QuickJS without Node.js APIs, see [Route handlers](./data.md#route-handlers) |
 | `middleware.ts` / `proxy.ts` with `NextResponse.next()`, `redirect()`, `rewrite()`, request header overrides and `config.matcher` | same, after Rust middleware and on client navigations too, see [TypeScript middleware](./data.md#typescript-middleware) |
 | `fetch` in route handlers, middleware and rendering | same, through a Rust client limited by `[server] fetch_allow`; no `fetch` cache |

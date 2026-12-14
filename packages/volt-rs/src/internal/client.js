@@ -1,6 +1,6 @@
 import { createElement as h } from "react";
 import { hydrateRoot } from "react-dom/client";
-import { isNotFound, readRedirect } from "./errors.js";
+import { accessStatus, readRedirect } from "./errors.js";
 import { App, createView, isPagesView } from "./router.js";
 
 /** Hydrates the server-rendered document; called by the generated client entry with the routes and their loading shells. */
@@ -21,7 +21,7 @@ export async function boot(routes, shells = {}) {
 
 /** Shows render errors in the `volt dev` overlay, including the ones an `error.tsx` boundary caught. */
 function report(error, info) {
-  if (isNotFound(error) || readRedirect(error)) return;
+  if (accessStatus(error) !== null || readRedirect(error)) return;
   console.error(error, info?.componentStack ?? "");
   window.dispatchEvent(new CustomEvent("volt:error", { detail: error }));
 }

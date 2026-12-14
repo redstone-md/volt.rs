@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "../server.js";
-import { isNotFound, readRedirect } from "./errors.js";
+import { accessStatus, readRedirect } from "./errors.js";
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
@@ -41,11 +41,14 @@ async function send(response, sink) {
   return "";
 }
 
-/** `redirect()` and `notFound()` thrown by a handler become their responses, as in Next.js. */
+const ACCESS_TEXT = { 401: "Unauthorized", 403: "Forbidden", 404: "Not Found" };
+
+/** `redirect()`, `notFound()`, `forbidden()` and `unauthorized()` thrown by a handler become their responses. */
 function thrown(error) {
   const redirect = readRedirect(error);
   if (redirect) return new Response(null, { status: redirect.status, headers: { location: redirect.location } });
-  if (isNotFound(error)) return new Response("Not Found", { status: 404 });
+  const status = accessStatus(error);
+  if (status !== null) return new Response(ACCESS_TEXT[status], { status });
   throw error;
 }
 

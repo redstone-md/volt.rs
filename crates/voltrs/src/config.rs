@@ -58,8 +58,12 @@ impl Default for SiteConfig {
 pub struct ServerConfig {
     pub host: String,
     pub port: u16,
-    /// QuickJS workers rendering React. `0` picks the CPU count.
+    /// Most QuickJS workers rendering React at once. `0` picks the CPU count, at most [`DEFAULT_MAX_WORKERS`].
     pub workers: usize,
+    /// Workers kept running while the server is idle; more start when requests queue up.
+    pub min_workers: usize,
+    /// Seconds a worker above `min_workers` waits for a request before it exits and frees its heap.
+    pub worker_idle_secs: u64,
     /// Per-worker heap limit in megabytes.
     pub memory_limit_mb: usize,
     pub compress: bool,
@@ -79,6 +83,10 @@ pub struct ServerConfig {
     pub fetch_timeout_secs: u64,
 }
 
+/// Render workers used when `[server] workers` is `0` on machines with more CPUs. Each worker is a QuickJS
+/// heap of about 10 MB under load; four keep the whole server under 70 MB while using four cores.
+pub const DEFAULT_MAX_WORKERS: usize = 4;
+
 /// Crawlers and link-preview fetchers that should see the whole page in one response.
 pub const DEFAULT_BOTS: &str = r"(bot|crawler|spider|crawling)\b|slurp|mediapartners|facebookexternalhit|facebookcatalog|embedly|quora link preview|outbrain|pinterest|vkshare|w3c_validator|whatsapp|skypeuripreview|bingpreview|ia_archiver|yandex|baiduspider|lighthouse|google-inspectiontool";
 
@@ -88,6 +96,8 @@ impl Default for ServerConfig {
             host: "0.0.0.0".into(),
             port: 3000,
             workers: 0,
+            min_workers: 1,
+            worker_idle_secs: 30,
             memory_limit_mb: 256,
             compress: true,
             page_cache_mb: 50,
@@ -618,10 +628,21 @@ impl Config {
         self.root.join("public")
     }
 
+    /// Most render workers: `[server] workers`, else the CPU count up to [`DEFAULT_MAX_WORKERS`].
     pub fn workers(&self) -> usize {
         match self.server.workers {
-            0 => std::thread::available_parallelism().map(usize::from).unwrap_or(2),
+            0 => std::thread::available_parallelism().map_or(2, usize::from).min(DEFAULT_MAX_WORKERS),
             n => n,
+        }
+    }
+
+    /// Size of the render pool: `min_workers` up to [`Config::workers`].
+    pub fn pool_size(&self) -> crate::ssr::PoolSize {
+        let max = self.workers();
+        crate::ssr::PoolSize {
+            min: self.server.min_workers.clamp(1, max.max(1)),
+            max,
+            idle: std::time::Duration::from_secs(self.server.worker_idle_secs.max(1)),
         }
     }
 

@@ -33,6 +33,10 @@ export function useLocale(): string;
 export function useI18n(): I18n;
 export function getRouter(): Router | null;
 export function notFound(): never;
+/** Renders the nearest `forbidden.tsx` (or the built-in 403 page) with status 403. */
+export function forbidden(): never;
+/** Renders the nearest `unauthorized.tsx` (or the built-in 401 page) with status 401. */
+export function unauthorized(): never;
 export function redirect(location: string, type?: "replace" | "push"): never;
 export function permanentRedirect(location: string, type?: "replace" | "push"): never;
 export function useSelectedLayoutSegment(parallelRoutesKey?: string): string | null;

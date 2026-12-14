@@ -6,10 +6,12 @@ export { default as Form, useFormPending } from "./form.js";
 export { ActionError, createAction, useAction, useActionState } from "./actions.js";
 export { JsonLd } from "./seo.js";
 export {
+  forbidden,
   getRouter,
   notFound,
   permanentRedirect,
   redirect,
+  unauthorized,
   useData,
   useI18n,
   useLocale,

@@ -47,3 +47,6 @@ base64 = { workspace = true }
 ring = { workspace = true }
 hyper-rustls = { workspace = true, optional = true }
 tower-service = { workspace = true, optional = true }
+
+[target.'cfg(all(target_os = "linux", target_env = "gnu"))'.dependencies]
+libc.workspace = true

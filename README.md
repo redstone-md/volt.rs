@@ -9,12 +9,25 @@
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT"></a>
 </p>
 
+<p align="center"><b>English</b> · <a href="README.ru.md">Русский</a></p>
+
 **volt.rs** is a React framework with a Rust server. You write pages exactly like in the Next.js App Router: `app/` directory, layouts, `Link`, `useRouter`, the metadata API, Tailwind CSS and shadcn/ui, or with the Pages Router (`pages/`, `getServerSideProps`, `next/router`). The server, the loaders and the server actions are Rust. React is rendered on the server inside an embedded JavaScript engine, so production needs a single native binary and no Node.js.
 
 ```bash
 npm create volt-rs@latest my-app
 cd my-app && npm run dev
 ```
+
+## Contents
+
+- [Why](#why)
+- [What it looks like](#what-it-looks-like)
+- [Features](#features)
+- [How it works](#how-it-works)
+- [Documentation](#documentation)
+- [Status](#status)
+- [Contributing](#contributing)
+- [License](#license)
 
 ## Why
 
@@ -30,7 +43,7 @@ Same app (shadcn/ui + Tailwind todo list with server actions), same machine (4 v
 | Production build | **1.1 s** | 5.9 s |
 | Runtime to deploy | one 4 MB binary + assets | Node.js + `node_modules` |
 
-`next start` runs as a single Node.js process with default settings; volt renders on a pool of QuickJS workers, one per core. Benchmarks are in [`docs/benchmarks.md`](https://github.com/redstone-md/volt.rs/blob/main/docs/benchmarks.md) with the exact setup so you can reproduce them.
+`next start` runs as a single Node.js process with default settings; volt renders on an elastic pool of QuickJS workers: one when idle, up to one per core (at most 4 by default) under load. Benchmarks are in [`docs/benchmarks.md`](https://github.com/redstone-md/volt.rs/blob/main/docs/benchmarks.md) with the exact setup so you can reproduce them, along with runs under tight memory and CPU limits.
 
 ## What it looks like
 
@@ -86,7 +99,7 @@ export default function Home({ data }: PageProps<"/">) {
 
 ## Features
 
-- **App Router conventions**: `page`, `layout`, `loading`, `error`, `global-error`, `not-found` (nested too), `template`; `[slug]`, `[...slug]`, `[[...slug]]`, `(groups)`, `_private` folders; parallel routes (`@slot`, `default`) and intercepting routes (`(.)`, `(..)`, `(...)`) for modals; `export const dynamic` (`force-static`, `force-dynamic`, `error`); `useSelectedLayoutSegment(s)` and `useServerInsertedHTML`.
+- **App Router conventions**: `page`, `layout`, `loading`, `error`, `global-error`, `not-found` (nested too), `forbidden` and `unauthorized` (`forbidden()`, `unauthorized()`), `template`; `[slug]`, `[...slug]`, `[[...slug]]`, `(groups)`, `_private` folders; parallel routes (`@slot`, `default`) and intercepting routes (`(.)`, `(..)`, `(...)`) for modals; `export const dynamic` (`force-static`, `force-dynamic`, `error`); `useSelectedLayoutSegment(s)` and `useServerInsertedHTML`.
 - **Pages Router** next to it: `pages/`, `_app`, `_document`, `404`, `getServerSideProps`, `getStaticProps`, `getStaticPaths` and `next/router` with router events.
 - **Server-side rendering** of React 19 with hydration, then client-side navigation with prefetching, scroll restoration and per-route code splitting.
 - **Streaming SSR**: the shell goes out first and each `<Suspense>` boundary (`use(promise)`, `lazy`, `next/dynamic`) streams in as it resolves; crawlers get the complete page. `loading.tsx` shows instantly on client navigation.
@@ -96,7 +109,7 @@ export default function Home({ data }: PageProps<"/">) {
 - **File uploads and validation**: `File` fields in `#[model]` inputs, `ctx.multipart()` in API routes, `Error::validation` field errors, and `ctx.revalidate_path` to refresh cached pages and client route data after a mutation.
 - **Metadata API** (`metadata`, `generateMetadata`, `viewport`, Open Graph, Twitter, robots, alternates, verification), JSON-LD, automatic `sitemap.xml`, `robots.txt` and `llms.txt`.
 - **Metadata files**: `favicon.ico`, `icon.*`, `apple-icon.*`, `opengraph-image.*` (with `.alt.txt`), `twitter-image.*`, `manifest.json`, `robots.txt` and `sitemap.xml` in any segment are served and linked from the head with sizes; `app/sitemap.ts`, `app/robots.ts` and `app/manifest.ts` generate them in code, cached with `revalidate`.
-- **Next.js imports work**: `next/link`, `next/navigation`, `next/router`, `next/document`, `next/app`, `next/image`, `next/script`, `next/head`, `next/form`, `next/dynamic`, `next/cache`, `next/server` (`NextRequest`, `NextResponse`, `connection`), `next/font/google`, `next/font/local`.
+- **Next.js imports work**: `next/link`, `next/navigation`, `next/router`, `next/document`, `next/app`, `next/image`, `next/script`, `next/head`, `next/form`, `next/dynamic`, `next/cache`, `next/server` (`NextRequest`, `NextResponse`, `connection`), `next/web-vitals` (`useReportWebVitals`), `next/font/google`, `next/font/local`.
 - **Tailwind CSS v4 and shadcn/ui** out of the box; `npx shadcn add` works.
 - **CSS Modules, Sass/SCSS and PostCSS**: `*.module.css` / `*.module.scss` with scoped class names, Sass compiled in Rust, Lightning CSS for `@import` inlining, `url()` assets, vendor prefixes and minification.
 - **Fonts**: `next/font/google` and `next/font/local` compatible loaders; Google Fonts are downloaded at build time and self-hosted, with preloading.
@@ -126,6 +139,7 @@ export default function Home({ data }: PageProps<"/">) {
 - [Coming from Next.js](https://github.com/redstone-md/volt.rs/blob/main/docs/migrating-from-nextjs.md)
 - [CLI](https://github.com/redstone-md/volt.rs/blob/main/docs/cli.md)
 - [Architecture](https://github.com/redstone-md/volt.rs/blob/main/docs/architecture.md)
+- [Benchmarks](https://github.com/redstone-md/volt.rs/blob/main/docs/benchmarks.md)
 
 ## Status
 

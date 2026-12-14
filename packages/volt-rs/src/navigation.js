@@ -2,7 +2,7 @@ import { useContext, useMemo } from "react";
 import { DEFAULT_LOCALE, LOCALES } from "./internal/config.js";
 import { LayoutSegmentContext, RouterContext, ServerInsertedHTMLContext, getRouter } from "./internal/router.js";
 
-export { notFound, permanentRedirect, redirect } from "./internal/errors.js";
+export { forbidden, notFound, permanentRedirect, redirect, unauthorized } from "./internal/errors.js";
 export { getRouter };
 
 function useRouterContext() {

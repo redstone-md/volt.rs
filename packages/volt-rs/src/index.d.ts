@@ -9,10 +9,12 @@ export { ActionError, createAction, useAction, useActionState } from "./actions"
 export type { Action, FieldErrors } from "./actions";
 export { JsonLd } from "./seo";
 export {
+  forbidden,
   getRouter,
   notFound,
   permanentRedirect,
   redirect,
+  unauthorized,
   useData,
   useI18n,
   useLocale,

@@ -1,6 +1,24 @@
-import { createElement as h, forwardRef, useCallback, useContext, useEffect, useRef } from "react";
+import {
+  createContext,
+  createElement as h,
+  forwardRef,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { withBase } from "./internal/config.js";
+import { linkStatus } from "./internal/link-status.js";
 import { RouterContext, localize } from "./internal/router.js";
+
+const LinkStatusContext = createContext({ pending: false });
+
+/** `{ pending }` of the nearest `Link`: `true` from its click until the navigation it started completes. */
+export function useLinkStatus() {
+  return useContext(LinkStatusContext);
+}
 
 const toHref = (href) => (typeof href === "string" ? href : formatUrl(href));
 
@@ -23,7 +41,19 @@ function isLocal(href) {
  * current locale prefix; `locale="de"` links to another locale and `locale={false}` keeps `href` as given.
  */
 const Link = forwardRef(function Link(
-  { href, locale, replace = false, scroll = true, prefetch = true, onClick, onMouseEnter, onTouchStart, children, ...rest },
+  {
+    href,
+    locale,
+    replace = false,
+    scroll = true,
+    prefetch = true,
+    onClick,
+    onNavigate,
+    onMouseEnter,
+    onTouchStart,
+    children,
+    ...rest
+  },
   forwarded,
 ) {
   const context = useContext(RouterContext);
@@ -31,6 +61,12 @@ const Link = forwardRef(function Link(
   // The href is already localized; only an explicit locale is passed on, so the router remembers the choice.
   const choice = typeof locale === "string" ? locale : false;
   const own = useRef(null);
+  const [token] = useState(() => ({}));
+  const pending = useSyncExternalStore(
+    linkStatus.subscribe,
+    () => linkStatus.isActive(token),
+    () => false,
+  );
   const ref = useCallback(
     (node) => {
       own.current = node;
@@ -86,12 +122,19 @@ const Link = forwardRef(function Link(
         )
           return;
         event.preventDefault();
+        let prevented = false;
+        onNavigate?.({ preventDefault: () => (prevented = true) });
+        if (prevented) return;
         context.router[replace ? "replace" : "push"](target, { scroll, locale: choice });
+        linkStatus.start(token);
       },
     },
-    children,
+    h(LinkStatusContext.Provider, { value: pending ? PENDING : IDLE }, children),
   );
 });
+
+const PENDING = { pending: true };
+const IDLE = { pending: false };
 
 export default Link;
 export { Link };

@@ -26,6 +26,8 @@ When several routes match, static segments win over dynamic ones, and dynamic on
 | `error.tsx` | Error boundary. Receives `{ error, reset }`. |
 | `global-error.tsx` | At the app root only: replaces the root layout when it fails. Renders its own `<html>` and `<body>`. |
 | `not-found.tsx` | Rendered for `notFound()` thrown below its segment and, at the root, for unknown URLs. |
+| `forbidden.tsx` | Rendered for `forbidden()` thrown below its segment, with status 403. |
+| `unauthorized.tsx` | Rendered for `unauthorized()` thrown below its segment, with status 401. |
 | `template.tsx` | Like a layout, but remounted when the segment below it changes. |
 | `default.tsx` | Rendered by a [parallel route](#parallel-routes) slot that has no page for the URL. |
 | `route.ts` | A [route handler](./data.md#route-handlers): `GET`, `POST`, ... returning a `Response`, instead of a page (`.ts` or `.js` only). |
@@ -35,6 +37,8 @@ Files may use `.tsx`, `.ts`, `.jsx` or `.js`. Metadata files (`icon.png`, `openg
 ### Errors and not found
 
 `notFound()` renders the closest `not-found.tsx` above the segment that called it, inside the layouts above that file, with status 404 and `<meta name="robots" content="noindex">`. That works during server rendering and after client navigation. A `notFound()` thrown by a layout is handled by the `not-found.tsx` of a parent segment, and without any nested file the root `not-found.tsx` (or the built-in page) is shown. A Rust loader returning `not_found()` always renders the root not-found page.
+
+`forbidden()` and `unauthorized()` from `volt-rs/navigation` (or `next/navigation`) work the same way with `forbidden.tsx` and `unauthorized.tsx` and answer 403 and 401. The search includes the root segment, and without any file a built-in page is shown inside the root layout. Route handlers that throw them answer 403 or 401 with a plain-text body. Unlike Next.js, no `authInterrupts` flag is needed.
 
 `error.tsx` catches errors of its segment on the client. On the server, a failing render falls back to the root `error.tsx` inside the root layout with status 500. When the root layout itself throws (on the server, or later in the browser), `app/global-error.tsx` is rendered instead of the whole document; without a root `error.tsx` it is also the server error page. `global-error.tsx` receives `{ error, reset }` and must render `<html>` and `<body>`. In development, the error overlay is shown instead.
 
@@ -193,6 +197,8 @@ router.prefetch("/settings");
 ```
 
 `<Link>` renders a plain `<a>`, so pages work without JavaScript. With JavaScript, navigation is client-side: volt fetches the target route's loader data from `/_volt/data` and its code chunk, then swaps the page without a full reload. Links prefetch when they enter the viewport and on hover. Scroll position is restored on back and forward.
+
+`useLinkStatus()` from `volt-rs/link` (or `next/link`) returns `{ pending }` for the nearest `<Link>` above the component: `true` from the click until the navigation it started has rendered, and only for the latest clicked link, so a spinner can sit inside the link. `onNavigate(event)` runs before a client-side navigation; `event.preventDefault()` cancels it, for example to block leaving a form with unsaved changes.
 
 With [`[i18n]`](i18n.md), hrefs are written without the locale prefix: `<Link>` and `router.push` keep the current locale, `locale="de"` switches it, `locale={false}` uses the href as given, and `useLocale()` returns the active locale.
 

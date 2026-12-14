@@ -41,7 +41,7 @@ const MEDIA: [&str; 13] =
 const SCRIPTS: [&str; 8] = ["js", "jsx", "ts", "tsx", "mjs", "cjs", "mts", "cts"];
 
 /// Next.js import paths served by the volt runtime.
-const COMPAT: [(&str, &str); 15] = [
+const COMPAT: [(&str, &str); 16] = [
     ("next/link", "volt-rs/link"),
     ("next/navigation", "volt-rs/navigation"),
     ("next/router", "volt-rs/router"),
@@ -53,6 +53,7 @@ const COMPAT: [(&str, &str); 15] = [
     ("next/form", "volt-rs/form"),
     ("next/dynamic", "volt-rs/dynamic"),
     ("next/cache", "volt-rs/cache"),
+    ("next/web-vitals", "volt-rs/web-vitals"),
     ("next/server", "volt-rs/server"),
     ("next/font/google", "volt-rs/font/google"),
     ("next/font/local", "volt-rs/font/local"),

@@ -1,13 +1,14 @@
 //! React rendering on a pool of QuickJS workers.
 
+mod bytecode;
 mod fetch;
+mod pool;
 
 use std::cell::Cell;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::thread;
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
@@ -19,6 +20,7 @@ use tokio::sync::{mpsc, oneshot};
 use crate::error::{Error, Result};
 
 pub use fetch::{FetchOptions, FetchRequest, FetchResponse, Fetcher};
+pub use pool::PoolSize;
 
 const POLYFILLS: &str = include_str!("polyfills.js");
 /// Intl for QuickJS, which has none; see `scripts/intl-data.mjs` for its data.
@@ -70,10 +72,14 @@ fn local_time_zone() -> String {
 const RENDER_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long an aborted render may take to flush its client-rendered boundaries before it is failed.
 const ABORT_GRACE: Duration = Duration::from_secs(2);
-const GC_THRESHOLD: usize = 8 * 1024 * 1024;
+/// Heap growth that triggers the first collection. 2 MB keeps a worker's heap near its live size: on the default
+/// template it cut RSS under load from 71 to 59 MB at 256 connections with no measurable loss of throughput.
+const GC_THRESHOLD: usize = 2 * 1024 * 1024;
 /// Renders one worker interleaves while they wait on timers. It is kept small because all their work
 /// after the timers runs on this one thread: further jobs stay in the shared queue for idler workers.
 const MAX_ACTIVE: usize = 8;
+/// Due timers a worker runs after its renders settle, so a timer that keeps rescheduling itself cannot hold it.
+const MAX_IDLE_TIMERS: usize = 1024;
 
 struct Job {
     method: &'static str,
@@ -154,7 +160,7 @@ impl Sink {
 #[derive(Debug, Clone)]
 pub struct EngineOptions {
     pub bundle: PathBuf,
-    pub workers: usize,
+    pub size: PoolSize,
     pub memory_limit: usize,
     pub dev: bool,
     /// What `fetch` in server code may reach.
@@ -165,13 +171,14 @@ pub struct EngineOptions {
 #[derive(Clone)]
 pub struct Engine {
     jobs: flume::Sender<Job>,
-    shared: Arc<Shared>,
+    pool: Arc<pool::Pool>,
 }
 
 /// Bundle location and its version, swapped by [`Engine::reload`].
 struct Shared {
     generation: AtomicU64,
     bundle: std::sync::RwLock<PathBuf>,
+    bytecode: bytecode::BytecodeCache,
 }
 
 impl Shared {
@@ -185,29 +192,22 @@ impl Shared {
 }
 
 impl Engine {
-    /// Starts the workers and waits until the first one has evaluated the bundle.
+    /// Starts the minimum number of workers and waits until the first one has evaluated the bundle.
     pub fn start(options: EngineOptions) -> Result<Self> {
         let (jobs, receiver) = flume::unbounded::<Job>();
-        let shared =
-            Arc::new(Shared { generation: AtomicU64::new(0), bundle: std::sync::RwLock::new(options.bundle.clone()) });
-        let (ready_tx, ready_rx) = std::sync::mpsc::channel::<Result<(), String>>();
-        for index in 0..options.workers.max(1) {
-            let receiver = receiver.clone();
-            let shared = shared.clone();
-            let options = options.clone();
-            let ready = ready_tx.clone();
-            thread::Builder::new()
-                .name(format!("volt-ssr-{index}"))
-                .stack_size(16 * 1024 * 1024)
-                .spawn(move || Worker::run(options, receiver, shared, ready))
-                .map_err(|e| Error::internal(format!("cannot spawn SSR worker: {e}")))?;
-        }
-        drop(ready_tx);
-        match ready_rx.recv() {
-            Ok(Ok(())) => Ok(Self { jobs, shared }),
-            Ok(Err(message)) => Err(Error::internal(message)),
-            Err(_) => Err(Error::internal("SSR workers exited during startup")),
-        }
+        let shared = Arc::new(Shared {
+            generation: AtomicU64::new(0),
+            bundle: std::sync::RwLock::new(options.bundle.clone()),
+            bytecode: bytecode::BytecodeCache::default(),
+        });
+        let pool = pool::Pool::new(receiver, shared, options);
+        pool.start()?;
+        Ok(Self { jobs, pool })
+    }
+
+    /// Workers currently running or starting.
+    pub fn workers(&self) -> usize {
+        self.pool.live()
     }
 
     /// Calls `globalThis.__VOLT__[method](payload)` and returns its string result.
@@ -259,15 +259,17 @@ impl Engine {
     }
 
     fn send(&self, job: Job) -> Result<()> {
-        self.jobs.send(job).map_err(|_| Error::internal("SSR pool is not running"))
+        self.jobs.send(job).map_err(|_| Error::internal("SSR pool is not running"))?;
+        self.pool.grow();
+        Ok(())
     }
 
     /// Makes every worker evaluate `bundle` before its next job.
     pub fn reload(&self, bundle: PathBuf) {
-        if let Ok(mut current) = self.shared.bundle.write() {
+        if let Ok(mut current) = self.pool.shared.bundle.write() {
             *current = bundle;
         }
-        self.shared.generation.fetch_add(1, Ordering::SeqCst);
+        self.pool.shared.generation.fetch_add(1, Ordering::SeqCst);
     }
 }
 
@@ -324,26 +326,35 @@ struct Worker {
 }
 
 impl Worker {
-    fn run(
-        options: EngineOptions,
-        jobs: flume::Receiver<Job>,
-        shared: Arc<Shared>,
-        ready: std::sync::mpsc::Sender<Result<(), String>>,
-    ) {
-        let mut worker = match Self::load(&options, &shared.bundle(), shared.generation()) {
-            Ok(worker) => {
-                let _ = ready.send(Ok(()));
-                worker
+    /// Serves jobs until the queue closes or, past the pool's minimum, no job came for its idle time.
+    fn run(pool: Arc<pool::Pool>, ready: Option<std::sync::mpsc::Sender<Result<(), String>>>) {
+        let (options, jobs, shared) = (&pool.options, &pool.jobs, &pool.shared);
+        let loaded = Self::load(options, shared, shared.generation());
+        match (&loaded, ready) {
+            (_, Some(ready)) => {
+                let _ = ready.send(loaded.as_ref().map(|_| ()).map_err(Clone::clone));
             }
-            Err(message) => {
-                let _ = ready.send(Err(message));
-                return;
-            }
+            (Err(message), None) => crate::log::js("error", message),
+            (Ok(_), None) => {}
+        }
+        pool.started();
+        let Ok(mut worker) = loaded else {
+            pool.exited();
+            return;
         };
-        while let Ok(job) = jobs.recv() {
+        loop {
+            let job = match jobs.recv_timeout(pool.idle()) {
+                Ok(job) => job,
+                Err(flume::RecvTimeoutError::Timeout) if pool.retire() => break,
+                Err(flume::RecvTimeoutError::Timeout) => continue,
+                Err(flume::RecvTimeoutError::Disconnected) => {
+                    pool.exited();
+                    return;
+                }
+            };
             let current = shared.generation();
             if current != worker.generation {
-                match Self::load(&options, &shared.bundle(), current) {
+                match Self::load(options, shared, current) {
                     Ok(fresh) => worker = fresh,
                     Err(message) => {
                         job.reply.finish(Err(message));
@@ -351,13 +362,14 @@ impl Worker {
                     }
                 }
             }
-            worker.serve(job, &jobs, &shared);
+            worker.serve(job, jobs, shared);
         }
+        drop(worker);
+        pool::release_memory();
     }
 
-    fn load(options: &EngineOptions, bundle: &Path, generation: u64) -> Result<Self, String> {
-        let code = std::fs::read_to_string(bundle)
-            .map_err(|e| format!("cannot read server bundle {}: {e}", bundle.display()))?;
+    fn load(options: &EngineOptions, shared: &Shared, generation: u64) -> Result<Self, String> {
+        let bundle = shared.bundle();
         let runtime = Runtime::new().map_err(|e| e.to_string())?;
         runtime.set_memory_limit(options.memory_limit);
         runtime.set_gc_threshold(GC_THRESHOLD);
@@ -374,9 +386,18 @@ impl Worker {
         let client = FetchClient { fetcher: Fetcher::new(options.fetch.clone()), done, fetching: fetching.clone() };
         context.with(|ctx| -> Result<(), String> {
             install_host(&ctx, env, client).map_err(|e| describe(&ctx, e))?;
-            ctx.eval::<(), _>(POLYFILLS).map_err(|e| describe(&ctx, e))?;
-            ctx.eval::<(), _>(INTL).map_err(|e| describe(&ctx, e))?;
-            eval_file(&ctx, &code, bundle).map_err(|e| describe(&ctx, e))
+            bytecode::run_builtin(&ctx, "polyfills.js", POLYFILLS).map_err(|e| describe(&ctx, e))?;
+            bytecode::run_builtin(&ctx, "intl.js", INTL).map_err(|e| describe(&ctx, e))?;
+            let read = || {
+                std::fs::read_to_string(&bundle)
+                    .map_err(|e| format!("cannot read server bundle {}: {e}", bundle.display()))
+            };
+            let compiled = shared.bytecode.get_or_compile(&ctx, generation, read, &bundle.display().to_string());
+            let bytes = compiled.map_err(|error| match error {
+                bytecode::CompileError::Read(message) => message,
+                bytecode::CompileError::Js(error) => describe(&ctx, error),
+            })?;
+            bytecode::run(&ctx, &bytes).map_err(|e| describe(&ctx, e))
         })?;
         Ok(Self { _runtime: runtime, context, generation, deadline, fetched, fetching })
     }
@@ -488,7 +509,29 @@ impl Worker {
                     Wake::Idle => {}
                 }
             }
+            self.run_due_timers(&ctx, &tick);
         });
+    }
+
+    /// Runs the timers already due once every render has settled. React schedules its last flush as a task
+    /// after the render promise resolves; left queued, each one keeps its whole request alive, and the heap
+    /// grows by one render tree per request until it hits the memory limit.
+    fn run_due_timers<'js>(&self, ctx: &Ctx<'js>, tick: &Function<'js>) {
+        // One deadline covers the whole drain, so many slow callbacks cannot hold the worker past it.
+        let deadline = Instant::now() + RENDER_TIMEOUT;
+        self.set_deadline(Some(deadline));
+        for _ in 0..MAX_IDLE_TIMERS {
+            while ctx.execute_pending_job() {}
+            if Instant::now() > deadline {
+                break;
+            }
+            match tick.call::<_, i32>(()) {
+                Ok(0) => {}
+                Ok(_) => break,
+                Err(error) => crate::log::js("error", &describe(ctx, error)),
+            }
+        }
+        self.set_deadline(None);
     }
 
     /// Calls the job's function; a non-promise result or a synchronous error finishes it at once.
@@ -664,14 +707,6 @@ fn install_host<'js>(ctx: &Ctx<'js>, env: &str, client: FetchClient) -> rquickjs
     ctx.globals().set("__volt_host", host)
 }
 
-fn eval_file<'js>(ctx: &Ctx<'js>, code: &str, path: &Path) -> rquickjs::Result<()> {
-    let mut options = rquickjs::context::EvalOptions::default();
-    options.global = true;
-    options.strict = false;
-    options.filename = Some(path.display().to_string());
-    ctx.eval_with_options::<(), _>(code, options)
-}
-
 fn describe<'js>(ctx: &Ctx<'js>, error: rquickjs::Error) -> String {
     match CaughtError::from_error(ctx, error) {
         CaughtError::Exception(exception) => {
@@ -715,6 +750,11 @@ globalThis.__VOLT__ = {
     });
   },
   stuck: () => new Promise(() => {}),
+  async settleThenSchedule() {
+    setTimeout(() => (globalThis.flushed = (globalThis.flushed ?? 0) + 1));
+    return "settled";
+  },
+  flushed: () => String(globalThis.flushed ?? 0),
   async fetched(url) {
     const response = await fetch(url, { method: "POST", body: "ping", headers: { "x-a": "1" } });
     return `${response.status} ${response.headers.get("x-b")} ${await response.text()}`;
@@ -774,7 +814,14 @@ globalThis.__VOLT__ = {
         std::fs::create_dir_all(&dir).unwrap();
         let bundle = dir.join("server.js");
         std::fs::write(&bundle, BUNDLE).unwrap();
-        Engine::start(EngineOptions { bundle, workers: 1, memory_limit: 64 * 1024 * 1024, dev: false, fetch }).unwrap()
+        Engine::start(EngineOptions {
+            bundle,
+            size: PoolSize::fixed(1),
+            memory_limit: 64 * 1024 * 1024,
+            dev: false,
+            fetch,
+        })
+        .unwrap()
     }
 
     /// Answers one HTTP request with the request's body and `x-a` header echoed back.
@@ -853,6 +900,15 @@ globalThis.__VOLT__ = {
         let elapsed = started.elapsed();
         assert!(elapsed >= Duration::from_millis(200), "timers fired early: {elapsed:?}");
         assert!(elapsed < Duration::from_millis(800), "the worker ran the renders one by one: {elapsed:?}");
+    }
+
+    #[tokio::test]
+    async fn runs_timers_scheduled_after_a_render_settles() {
+        let engine = engine("after");
+        for _ in 0..3 {
+            assert_eq!(engine.call("settleThenSchedule", String::new()).await.unwrap(), "settled");
+        }
+        assert_eq!(engine.call("flushed", String::new()).await.unwrap(), "3");
     }
 
     #[tokio::test]

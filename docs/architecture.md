@@ -28,7 +28,7 @@
 
 ## Rendering
 
-The server bundle is evaluated once per worker in an isolated QuickJS runtime with a memory limit and a 10-second watchdog per render. A render call passes the page state as JSON; JavaScript resolves metadata and renders the layout tree with `react-dom/server`'s `renderToReadableStream`. The polyfills give QuickJS what it needs for that: a WHATWG `ReadableStream`, UTF-8 `TextEncoder`/`TextDecoder`, `AbortController` and wall-clock timers. React 19 hoists `<title>`, `<meta>` and `<link>` into `<head>`.
+The server bundle is evaluated once per worker in an isolated QuickJS runtime with a memory limit and a 10-second watchdog per render. The first worker compiles it to bytecode without the source text; the other workers, and those the pool starts later, load that bytecode in about a millisecond instead of parsing 700 KB of JavaScript again, and no heap keeps a copy of the source (about 1.9 MB per worker on the default template). The polyfills and `Intl` scripts are compiled the same way, once per process. `Function.prototype.toString` therefore returns no source for functions of the bundle. A render call passes the page state as JSON; JavaScript resolves metadata and renders the layout tree with `react-dom/server`'s `renderToReadableStream`. The polyfills give QuickJS what it needs for that: a WHATWG `ReadableStream`, UTF-8 `TextEncoder`/`TextDecoder`, `AbortController` and wall-clock timers. React 19 hoists `<title>`, `<meta>` and `<link>` into `<head>`.
 
 Three render methods share that code:
 
@@ -54,7 +54,7 @@ Route handlers (`route.ts`) and `middleware.ts` are bundled into the server bund
 
 `fetch` calls the host's `fetch(request, body)`, which starts the request on a small Tokio runtime of its own (hyper HTTP/1.1 and rustls with the platform verifier) and returns an id; the worker delivers the response to `__volt_fetched(id, ...)` when it arrives. While a job waits on a `fetch`, the worker waits on both the job queue and the responses, so it keeps taking renders; `[server] fetch_allow` and the timeout are checked in Rust, and unlisted hosts must resolve to public addresses.
 
-Workers are plain OS threads pulling jobs from a shared queue, so a slow render never blocks the async HTTP runtime. In development the pool reloads the bundle when the manifest changes, once the renders in flight have finished.
+Workers are plain OS threads pulling jobs from a shared queue, so a slow render never blocks the async HTTP runtime. The pool is elastic: it starts `[server] min_workers` workers, starts one more (one at a time, each evaluating the bundle) whenever jobs wait in the queue and fewer than `[server] workers` run, and a worker above the minimum that gets no job for `worker_idle_secs` exits and frees its heap. An idle server holds one QuickJS heap whatever the CPU count, and `workers = 0` stops at 4 workers so the process stays under 70 MB on machines with many cores. In development the pool reloads the bundle when the manifest changes, once the renders in flight have finished.
 
 ## Client
 

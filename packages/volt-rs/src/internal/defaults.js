@@ -25,6 +25,14 @@ export function NotFound() {
   return h(Status, { status: 404, message: "This page could not be found." });
 }
 
+export function Forbidden() {
+  return h(Status, { status: 403, message: "You are not allowed to access this page." });
+}
+
+export function Unauthorized() {
+  return h(Status, { status: 401, message: "You need to sign in to access this page." });
+}
+
 export function ErrorPage({ error }) {
   return h(Status, { status: error?.status ?? 500, message: error?.message ?? "Something went wrong." });
 }
