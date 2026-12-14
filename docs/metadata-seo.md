@@ -58,7 +58,7 @@ Head tags link images as `<url>?<content hash>`, served with `Cache-Control: imm
 
 ## Generated images: `ImageResponse`
 
-`ImageResponse` from `next/og` (or `volt-rs/og`) draws JSX as a PNG, JPEG or WebP image, for share cards and icons. The tree is converted with [takumi](https://takumi.kane.tw)'s JSX helpers in QuickJS and drawn in Rust by takumi, on a thread of its own, so a render (about 7 ms for a 1200×630 card) never holds a render worker. It supports flexbox and grid layout, gradients, borders, shadows, transforms, `<img>` and `<svg>`, Tailwind classes in a `tw` prop and `<style>` elements.
+`ImageResponse` from `next/og` (or `volt-rs/og`) draws JSX as a PNG, JPEG or WebP image, for share cards and icons. The tree is converted with [takumi](https://takumi.kane.tw)'s JSX helpers in QuickJS and drawn in Rust by takumi, on a thread of its own, so a render (about 10 ms for a 1200×630 PNG, so one server draws about 100 cards a second) never holds a render worker. It supports flexbox and grid layout, gradients, borders, shadows, transforms, `<img>` and `<svg>`, Tailwind classes in a `tw` prop and `<style>` elements.
 
 ```tsx
 // app/og/route.tsx
@@ -93,7 +93,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
 }
 ```
 
-Drawing needs the `og` feature of the runtime. Prebuilt `volt` binaries include it; an app with its own Rust server turns it on with `voltrs = { version = "...", features = ["og"] }` (Rust 1.91 or later), which adds about 5 MB to the binary and nothing to memory until an image is drawn. Without it, `ImageResponse` throws an error saying so. `generateImageMetadata`, the `emoji` option and `debug` are not supported yet.
+Drawing needs the `og` feature of the runtime. Prebuilt `volt` binaries include it; an app with its own Rust server turns it on with `voltrs = { version = "...", features = ["og"] }` (Rust 1.91 or later), which adds about 8 MB to the binary and nothing to memory until an image is drawn (peak RSS stayed under 44 MB while drawing 100 cards a second). Without it, `ImageResponse` throws an error saying so. `generateImageMetadata`, the `emoji` option and `debug` are not supported yet.
 
 ## Metadata routes in code
 

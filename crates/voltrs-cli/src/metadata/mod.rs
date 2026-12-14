@@ -14,8 +14,8 @@ use crate::util::hash;
 
 mod code;
 
-pub use code::is_image_script;
 use code::ImageConfig;
+pub use code::is_image_script;
 
 /// What a metadata file is, from its name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
