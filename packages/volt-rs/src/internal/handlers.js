@@ -118,6 +118,18 @@ async function runMiddleware(module, input, store, sink) {
 }
 
 /** Route segment config of every handler, read by `volt build`. */
+/**
+ * A metadata image script (`opengraph-image.tsx`, `icon.tsx`, ...) as a route handler: its default export
+ * answers `GET` with `{ params }`, a promise that also holds the values, as in Next.js.
+ */
+export function imageRoute(module) {
+  return {
+    GET: (request, context) => module.default({ params: context.params }),
+    dynamic: module.dynamic,
+    revalidate: module.revalidate,
+  };
+}
+
 export function configs(handlers) {
   return Object.entries(handlers).map(([id, module]) => ({
     id,
