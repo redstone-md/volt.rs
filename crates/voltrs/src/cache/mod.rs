@@ -276,7 +276,7 @@ impl PageCache {
         Entry {
             page: page.clone(),
             expires: ttl.map(|ttl| Instant::now() + ttl),
-            size: key.len() + page.response.body.len() + props,
+            size: key.len() + page.response.body.len() + props + page.tags.iter().map(String::len).sum::<usize>(),
             used: AtomicU64::new(self.tick()),
         }
     }

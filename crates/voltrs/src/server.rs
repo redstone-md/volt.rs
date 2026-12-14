@@ -1386,6 +1386,7 @@ impl Server {
         // `force-static` pages render once per pathname and are shared with every visitor, so their loader
         // sees a request without query, cookies or headers, as in Next.js.
         let search = if entry.force_static { "" } else { search };
+        let request = ctx;
         let synthetic;
         let ctx = if entry.force_static {
             synthetic = self.synthetic(pathname);
@@ -1396,6 +1397,12 @@ impl Server {
         let data = self.load(ctx, &entry.id, &params).await?;
         let mounted = from.map_or(&[][..], |from| &from.segments[..]);
         let slots = self.slots(ctx, &build, &entry.segments, pathname, false, mounted).await?;
+        if entry.force_static {
+            // Tags set on the shared request still belong to the page cached for this request.
+            for tag in ctx.cache_tags() {
+                request.cache_tag(&tag);
+            }
+        }
         let mut state = self.state(entry.id.clone(), pathname, search, params.to_json(), data, 200, None);
         state.slots = slots;
         Ok(state)

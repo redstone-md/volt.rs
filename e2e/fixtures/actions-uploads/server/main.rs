@@ -86,6 +86,7 @@ struct Store {
     greetings: Mutex<u32>,
     items: Mutex<Vec<String>>,
     renders: Mutex<u32>,
+    static_renders: Mutex<u32>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> Result<std::sync::MutexGuard<'_, T>> {
@@ -138,6 +139,15 @@ async fn tag(_ctx: Ctx, input: Tagged) -> Result<TaggedFile> {
 async fn cached(ctx: Ctx) -> Result<Cached> {
     ctx.cache_tag("renders");
     let mut renders = lock(&ctx.state::<Store>().renders)?;
+    *renders += 1;
+    Ok(Cached { renders: *renders })
+}
+
+/// A `force-static` page: its loader sees a shared request, and its tag still reaches the cached page.
+#[loader("/cached-static")]
+async fn cached_static(ctx: Ctx) -> Result<Cached> {
+    ctx.cache_tag("renders");
+    let mut renders = lock(&ctx.state::<Store>().static_renders)?;
     *renders += 1;
     Ok(Cached { renders: *renders })
 }
