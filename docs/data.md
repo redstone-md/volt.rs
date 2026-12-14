@@ -466,6 +466,23 @@ async fn invite(ctx: Ctx, input: Invite) -> Result<()> {
 - `AppHandle` gives `state::<T>()`, `spawn(future)`, `stopping()` and `is_stopping()`.
 - These run in the server (`volt dev`, `volt start`), not while `volt build` prerenders pages.
 
+## Instrumentation
+
+`instrumentation.ts` at the project root or in `src/` works as in Next.js. Each QuickJS render worker runs `register()` once, after loading the server bundle, and waits for it before its first render, route handler or middleware call. `onRequestError(error, request, context)` is called for errors thrown while rendering a page (`routeType: "render"`, also for errors a Suspense boundary caught), in a route handler (`"route"`) or in middleware (`"proxy"`); `redirect()`, `notFound()`, `forbidden()` and `unauthorized()` are not reported. Page renders get `request.method` `"GET"` and no headers, since the page payload does not carry them; handlers and middleware get the request headers.
+
+```ts
+// instrumentation.ts
+export async function register() {
+  // runs in every render worker before it serves a request
+}
+
+export async function onRequestError(error: unknown, request: { path: string }, context: { routeType: string }) {
+  await fetch("https://errors.example.com", { method: "POST", body: JSON.stringify({ error: String(error), request, context }) });
+}
+```
+
+Errors of Rust loaders, actions and API routes are logged by the server and do not reach `onRequestError`; see [errors](#errors) for handling them in Rust.
+
 ## Errors
 
 | Rust | HTTP |

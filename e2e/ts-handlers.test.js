@@ -189,6 +189,21 @@ await check("client navigations go through middleware", async () => {
   await context.close();
 });
 
+await check("instrumentation.ts registers before requests and reports handler errors", async () => {
+  assert.equal((await get("/api/boom")).status, 500);
+  const reported = await get("/api/reported").then((r) => r.json());
+  const boom = reported.find((entry) => entry.message === "boom");
+  assert.deepEqual(boom, {
+    message: "boom",
+    path: "/api/boom",
+    method: "GET",
+    routerKind: "App Router",
+    routePath: "/api/boom",
+    routeType: "route",
+    registered: true,
+  });
+});
+
 await check("generateSitemaps serves a sitemap index and one sitemap per id", async () => {
   const index = await get("/sitemap.xml").then((r) => r.text());
   assert.match(index, /<sitemapindex/);

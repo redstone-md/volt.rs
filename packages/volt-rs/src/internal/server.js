@@ -3,6 +3,7 @@ import { renderToReadableStream, renderToString } from "react-dom/server";
 import DefaultDocument, { DocumentContext } from "../document.js";
 import { ACCESS_FIELDS, accessStatus, isNotFound, readRedirect } from "./errors.js";
 import { configs, handle, middleware } from "./handlers.js";
+import { afterRegister, instrument, pageRequest, reportError } from "./instrumentation.js";
 import { localeFields, resolveProps, staticPaths } from "./pages.js";
 import { App, ERROR_ROUTE, NOT_FOUND_ROUTE, ServerInsertedHTMLContext, createView } from "./router.js";
 
@@ -63,6 +64,7 @@ async function renderView(routes, state, mode, sink, fields = {}) {
     return { html, head: inserted.head(), status, ...fields };
   }
   let raised = null;
+  const reports = [];
   const controller = new AbortController();
   sink.abort = (message) => {
     console.warn(`${state.pathname}: ${message}; pending Suspense boundaries are left to the browser`);
@@ -72,7 +74,10 @@ async function renderView(routes, state, mode, sink, fields = {}) {
     signal: controller.signal,
     onError(error) {
       if (accessStatus(error) !== null || readRedirect(error)) raised ??= error;
-      else if (error?.volt !== "abort") console.error(error);
+      else if (error?.volt !== "abort") {
+        console.error(error);
+        reports.push(reportError(error, pageRequest(state), renderContext(state, "App Router")));
+      }
       return typeof error?.digest === "string" ? error.digest : undefined;
     },
   });
@@ -98,6 +103,7 @@ async function renderView(routes, state, mode, sink, fields = {}) {
       break;
     }
   }
+  await Promise.all(reports);
   return null;
 }
 
@@ -179,6 +185,14 @@ async function notFound(routes, options, state, mode, sink) {
   return { ...rendered, status: 404, route: NOT_FOUND_ROUTE, static: false, revalidate: null };
 }
 
+/** The `context` argument of `onRequestError` for a page render. */
+const renderContext = (state, routerKind) => ({
+  routerKind,
+  routePath: state.route,
+  routeType: "render",
+  renderSource: "server-rendering",
+});
+
 /** A render result as the engine expects it: `""` once it was streamed to the sink. */
 const reply = (rendered) => (rendered === null ? "" : JSON.stringify(rendered));
 
@@ -196,6 +210,10 @@ async function respond(routes, options, payload, mode, sink) {
     if (isNotFound(error) && state.route !== NOT_FOUND_ROUTE) {
       return reply(await notFound(routes, options, state, mode, sink));
     }
+    // A route that fails to load is still reported, as an App Router error.
+    const page = await loadRoute(routes, state.route).catch(() => null);
+    const kind = isPages(page) ? "Pages Router" : "App Router";
+    await reportError(error, pageRequest(state), renderContext(state, kind));
     if (await hasGlobalError(routes, state)) return reply(await renderGlobalError(routes, state, mode, sink));
     throw error;
   }
@@ -264,19 +282,20 @@ async function sitemapIds(module) {
 
 /** Installs the render protocol used by the Rust SSR engine. */
 export function createServer(routes, options = {}) {
+  instrument(options.instrumentation);
   globalThis.__VOLT__ = {
     /** The page rendered with `renderToString` (`[server] streaming = false`). */
-    render: (payload) => respond(routes, options, payload, "string"),
+    render: afterRegister((payload) => respond(routes, options, payload, "string")),
     /**
      * The complete page with every Suspense boundary resolved, for caches, prerendering and crawlers,
      * written to `sink` like `stream` once it is ready.
      */
-    document: (payload, sink) => respond(routes, options, payload, "complete", sink),
+    document: afterRegister((payload, sink) => respond(routes, options, payload, "complete", sink)),
     /**
      * Streams the page to `sink` (`shell(json)`, then `write(bytes)` per chunk) and resolves to `""`;
      * Pages Router pages and redirects resolve to a complete result instead.
      */
-    stream: (payload, sink) => respond(routes, options, payload, "stream", sink),
+    stream: afterRegister((payload, sink) => respond(routes, options, payload, "stream", sink)),
     /**
      * Default export of `app/sitemap.ts`, `app/robots.ts` or `app/manifest.ts`, as JSON, with the module's
      * `revalidate` and whether it renders on every request (`dynamic = "force-dynamic"` or `revalidate = 0`).
@@ -304,9 +323,9 @@ export function createServer(routes, options = {}) {
       });
     },
     /** Runs a route handler (`route.ts`): `sink.shell(head)`, then `sink.write(bytes)` per body chunk. */
-    handle: (payload, sink) => handle(options.handlers ?? {}, payload, sink),
+    handle: afterRegister((payload, sink) => handle(options.handlers ?? {}, payload, sink)),
     /** Runs `middleware.ts`, answering like `handle`; `NextResponse.next()` and `rewrite()` set marker headers. */
-    middleware: (payload, sink) => middleware(options.middleware ?? {}, payload, sink),
+    middleware: afterRegister((payload, sink) => middleware(options.middleware ?? {}, payload, sink)),
     /** `dynamic`, `revalidate` and the methods of every route handler, for `volt build`. */
     handlers: () => JSON.stringify(configs(options.handlers ?? {})),
     /** Pages Router props for a client navigation (`/_volt/data`). */
