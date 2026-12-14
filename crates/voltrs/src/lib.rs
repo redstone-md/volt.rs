@@ -57,7 +57,7 @@ pub mod ssr;
 pub mod types;
 
 pub use app::{App, Prerendered, StaticRenderer};
-pub use cache::{revalidate_path, revalidate_prefix};
+pub use cache::{revalidate_path, revalidate_prefix, revalidate_tag};
 pub use context::{Ctx, State};
 pub use error::{Error, ErrorKind, FieldErrors, Result, not_found, redirect};
 pub use file::File;
@@ -79,7 +79,7 @@ pub mod prelude {
     pub use crate::{
         App, AppHandle, ChangeFrequency, Cookie, Ctx, Error, File, FormData, Html, IntoResponse, Json, Response,
         Result, SameSite, SitemapEntry, StatusCode, Type, action, delete, get, loader, model, not_found, patch, post,
-        put, redirect, revalidate_path, revalidate_prefix, sitemap,
+        put, redirect, revalidate_path, revalidate_prefix, revalidate_tag, sitemap,
     };
     pub use serde_json::{Value, json};
 }

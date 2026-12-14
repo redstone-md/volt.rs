@@ -9,11 +9,13 @@ volt keeps the App Router and Pages Router file layouts, the component APIs and 
 | `app/**/page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, `global-error.tsx`, `not-found.tsx`, `forbidden.tsx`, `unauthorized.tsx`, `template.tsx` | same; `forbidden()` and `unauthorized()` need no `authInterrupts` flag |
 | `favicon.ico`, `icon.*`, `apple-icon.*`, `opengraph-image.*`, `twitter-image.*`, `manifest.json`, `robots.txt`, `sitemap.xml` files | same (image files only: no `opengraph-image.tsx`) |
 | `app/sitemap.ts`, `app/robots.ts`, `app/manifest.ts` | same, plus Rust `#[sitemap]` providers |
+| `generateSitemaps` in `app/sitemap.ts` | same URLs (`/sitemap/<id>.xml`), plus a sitemap index at `/sitemap.xml` |
 | `[slug]`, `[...slug]`, `[[...slug]]`, `(group)`, `_private` | same |
 | `@slot` parallel routes with `default.tsx`, `(.)` / `(..)` / `(...)` intercepting routes | same, see [Routing](./routing.md#parallel-routes) |
 | `next/link`, `next/navigation`, `next/router`, `next/document`, `next/app`, `next/image`, `next/script`, `next/head`, `next/form`, `next/dynamic`, `next/cache`, `next/server`, `next/web-vitals` | aliased to `volt-rs/*` (`next/cache` only exports `unstable_noStore`; `next/server` exports `NextRequest`, `NextResponse`, `NextURL`, `userAgent` and `connection`) |
 | `app/**/route.ts` route handlers (`GET`, `POST`, ... with `{ params }`, `NextResponse.json`, `redirect`, cookies, binary bodies, `export const dynamic = "force-static"`) | same, run in QuickJS without Node.js APIs, see [Route handlers](./data.md#route-handlers) |
 | `middleware.ts` / `proxy.ts` with `NextResponse.next()`, `redirect()`, `rewrite()`, request header overrides and `config.matcher` | same, after Rust middleware and on client navigations too, see [TypeScript middleware](./data.md#typescript-middleware) |
+| `instrumentation.ts` with `register()` and `onRequestError()` | same, `register()` runs once per render worker, see [instrumentation](./data.md#instrumentation) |
 | `fetch` in route handlers, middleware and rendering | same, through a Rust client limited by `[server] fetch_allow`; no `fetch` cache |
 | `pages/**`, `_app`, `_document`, `404`, `500`, `getServerSideProps`, `getStaticProps`, `getStaticPaths` | same, see [Pages Router](./pages-router.md) |
 | `export const metadata`, `generateMetadata`, `export const viewport` | same |
@@ -38,6 +40,7 @@ volt keeps the App Router and Pages Router file layouts, the component APIs and 
 | `cookies()`, `headers()` from `next/headers` in route handlers | `request.cookies` and `request.headers` of the `NextRequest` |
 | no `app/sitemap.ts` | automatic sitemap of every known path |
 | `revalidatePath()` after an action | `ctx.revalidate_path()` / `voltrs::revalidate_path()` for cached pages and client route data; `<Form>` refreshes the current page automatically, or `router.refresh()` |
+| `fetch(url, { next: { tags } })`, `cacheTag()`, `revalidateTag()` | `ctx.cache_tag("posts")` in the loader, `ctx.revalidate_tag("posts")` / `voltrs::revalidate_tag("posts")` in an action |
 | `useActionState`, `useFormStatus` | same; `volt-rs/actions` also exports a `useActionState` that returns action errors |
 | `formData.get("file")` in an action | a `File` field in the action input, or `ctx.multipart()` |
 | `cookies()`, `headers()` | `ctx.cookie()`, `ctx.header()`, `ctx.set_cookie()` |

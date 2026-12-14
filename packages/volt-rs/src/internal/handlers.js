@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "../server.js";
 import { accessStatus, readRedirect } from "./errors.js";
+import { handlerRequest, reportError } from "./instrumentation.js";
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
@@ -77,6 +78,7 @@ export async function handle(handlers, payload, sink) {
   try {
     response = await handler(request(input, sink.body), context);
   } catch (error) {
+    await reportError(error, handlerRequest(input), { routerKind: "App Router", routePath: input.route, routeType: "route" });
     response = thrown(error);
   }
   if (!(response instanceof Response)) {
@@ -97,6 +99,7 @@ export async function middleware(module, payload, sink) {
   try {
     response = await run(request(input, sink.body), { waitUntil() {} });
   } catch (error) {
+    await reportError(error, handlerRequest(input), { routerKind: "App Router", routePath: "/proxy", routeType: "proxy" });
     response = thrown(error);
   }
   return send(response instanceof Response ? response : NextResponse.next(), sink);

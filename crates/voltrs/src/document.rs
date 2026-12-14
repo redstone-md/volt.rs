@@ -57,6 +57,9 @@ pub struct PageState {
     /// Set on a client navigation that only changes slots: the client keeps its current page.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub retain: bool,
+    /// Cache tags of a prerendered page, kept in its route data file so the server can purge it by tag.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
 }
 
 /// The page a slot renders. `route` is `None` when no page of the slot matches the URL: a hard load renders the
@@ -370,6 +373,7 @@ mod tests {
             export: false,
             slots: BTreeMap::new(),
             retain: false,
+            tags: Vec::new(),
         };
         let head =
             Document { manifest: &manifest, route: None, state: &state, dev: false, base_path: "", inserted: "" }
