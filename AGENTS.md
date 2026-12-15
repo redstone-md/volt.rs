@@ -48,3 +48,4 @@ npm install && ../path/to/volt.rs/target/debug/volt build && ./target/release/ap
 - Conventional prefixes only: `feat:`, `fix:`, `chore:`. One short imperative line, lowercase, no trailing period.
 - No AI attribution of any kind in commits, code, docs or PRs.
 - Versions start at 0.0.1. `0.0.x` for minor changes, `0.x.0` for versions, `x.0.0` for transitional releases. The workspace version, `packages/*/package.json` and the template `{{version}}` must match.
+- Every release re-measures the benchmarks and updates them everywhere they are shown: `docs/benchmarks.md` (new results section, old ones kept), the tables in both READMEs and the landing page. The steps are in `docs/benchmarks.md#updating-the-numbers`.
