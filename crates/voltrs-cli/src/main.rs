@@ -46,12 +46,19 @@ enum Command {
     New {
         path: PathBuf,
         /// `default` (React + Rust server), `web` (React only), `blog` (static posts, OG images, feeds), `auth`
-        /// (sign-up, sessions, guards, middleware) or `dashboard` (admin shell, charts, filtered tables)
+        /// (sign-up, sessions, guards, middleware), `dashboard` (admin shell, charts, filtered tables),
+        /// `fullstack` (accounts, OAuth, any database, admin) or `saas` (fullstack plus landing, billing, teams)
         #[arg(long, short, default_value = "default", value_parser = new::TEMPLATE_NAMES)]
         template: String,
         /// Skip installing npm dependencies
         #[arg(long)]
         no_install: bool,
+        /// Database driver for templates with one: sqlite, postgres, mysql or mongodb
+        #[arg(long)]
+        db: Option<String>,
+        /// Cache for templates with one: memory or redis
+        #[arg(long)]
+        cache: Option<String>,
     },
     /// Start the development server with live reload
     Dev {
@@ -129,7 +136,9 @@ fn main() {
 async fn run(command: Command) -> Result<()> {
     let cwd = std::env::current_dir()?;
     match command {
-        Command::New { path, template, no_install } => new::run(&path, &template, !no_install),
+        Command::New { path, template, no_install, db, cache } => {
+            new::run(&path, new::NewOptions { template: &template, install: !no_install, db, cache })
+        }
         Command::Dev { .. } => {
             banner("dev");
             dev::run(Project::discover(&cwd)?).await

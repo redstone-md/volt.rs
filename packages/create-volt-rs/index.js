@@ -11,10 +11,11 @@ const templates = join(here, "templates");
 const color = (code, text) => (process.stdout.isTTY ? `\x1b[${code}m${text}\x1b[0m` : text);
 
 function parseArgs(argv) {
-  const options = { template: null, install: true, name: null };
+  const options = { template: null, install: true, name: null, choices: {} };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--template" || arg === "-t") options.template = argv[++i];
+    else if (arg === "--db" || arg === "--cache") options.choices[arg.slice(2)] = argv[++i];
     else if (arg === "--no-install") options.install = false;
     else if (arg === "--web") options.template = "web";
     else if (arg === "--help" || arg === "-h") options.help = true;
@@ -32,37 +33,62 @@ function hasCargo() {
   return spawnSync("cargo", ["--version"], { stdio: "ignore" }).status === 0;
 }
 
-function render(dir, name) {
+function render(dir, values) {
   for (const entry of readdirSync(dir)) {
     const path = join(dir, entry);
     if (statSync(path).isDirectory()) {
-      render(path, name);
+      render(path, values);
       continue;
     }
     if (/\.(png|jpg|jpeg|gif|webp|ico|woff2?)$/.test(entry)) continue;
-    const text = readFileSync(path, "utf8");
-    writeFileSync(path, text.replaceAll("{{name}}", name).replaceAll("{{version}}", version));
+    let text = readFileSync(path, "utf8");
+    for (const [key, value] of Object.entries(values)) text = text.replaceAll(`{{${key}}}`, value);
+    writeFileSync(path, text);
     if (entry.startsWith("_") && !entry.startsWith("__")) renameSync(path, join(dir, `.${entry.slice(1)}`));
   }
 }
 
 // A template may hold only its differences from another one, named by `extends` in its template.json.
-function layers(template) {
-  const chain = [];
+// It may also declare creation options (`{{key}}` placeholders), npm scripts to run after installing, and
+// files of the templates below it to leave out.
+function load(template) {
+  const result = { layers: [], options: {}, setup: null };
+  const excluded = [];
   for (let name = template; name; ) {
     const dir = join(templates, name);
-    if (!existsSync(dir) || chain.includes(dir)) return null;
-    chain.unshift(dir);
-    const manifest = join(dir, "template.json");
-    name = existsSync(manifest) ? JSON.parse(readFileSync(manifest, "utf8")).extends : null;
+    if (!existsSync(dir) || result.layers.some((layer) => layer.dir === dir)) return null;
+    const path = join(dir, "template.json");
+    const manifest = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+    result.layers.unshift({ dir, skip: [...excluded] });
+    excluded.push(...(manifest.exclude ?? []));
+    result.options = { ...manifest.options, ...result.options };
+    result.setup ??= manifest.setup ?? null;
+    name = manifest.extends;
   }
-  return chain;
+  result.setup ??= [];
+  return result;
+}
+
+function resolveOptions(template, spec, choices) {
+  for (const key of Object.keys(choices)) {
+    if (!spec[key]) throw new Error(`the ${template} template has no --${key} option`);
+  }
+  const values = {};
+  for (const [key, option] of Object.entries(spec)) {
+    const value = choices[key] ?? option.default;
+    if (!option.choices.includes(value)) throw new Error(`--${key} must be one of: ${option.choices.join(", ")}`);
+    values[key] = value;
+  }
+  return values;
 }
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) {
-    console.log("Usage: npm create volt-rs@latest [dir] [--template default|web|blog|auth|dashboard] [--no-install]");
+    console.log(
+      "Usage: npm create volt-rs@latest [dir] [--template default|web|blog|auth|dashboard|fullstack|saas]\n" +
+        "         [--db sqlite|postgres|mysql|mongodb] [--cache memory|redis] [--no-install]",
+    );
     return;
   }
   console.log(`\n  ${color("1;33", "⚡ volt.rs")} ${version}\n`);
@@ -78,28 +104,43 @@ async function main() {
     process.exit(1);
   }
   const template = options.template ?? (hasCargo() ? "default" : "web");
-  const chain = layers(template);
-  if (!chain) {
-    console.error(`  unknown template "${template}" (use default, web, blog, auth or dashboard)`);
+  const loaded = load(template);
+  if (!loaded) {
+    console.error(`  unknown template "${template}" (use default, web, blog, auth, dashboard, fullstack or saas)`);
+    process.exit(1);
+  }
+  let choices;
+  try {
+    choices = resolveOptions(template, loaded.options, options.choices);
+  } catch (error) {
+    console.error(`  ${error.message}`);
     process.exit(1);
   }
   if (template !== "web" && !hasCargo()) {
     console.log(`  ${color("33", "!")} Rust is not installed; the server needs it. Get it at https://rustup.rs\n`);
   }
   const slug = basename(target).toLowerCase().replace(/[^a-z0-9-]/g, "-");
-  for (const dir of chain) {
-    cpSync(dir, target, { recursive: true, filter: (source) => source !== join(dir, "template.json") });
+  for (const { dir, skip } of loaded.layers) {
+    const left = new Set(["template.json", ...skip].map((path) => join(dir, path)));
+    cpSync(dir, target, { recursive: true, filter: (source) => !left.has(source) });
   }
-  render(target, slug);
-  console.log(`  ${color("32", "✓")} created ${name} (${template} template)`);
+  render(target, { name: slug, version, ...choices });
+  const summary = Object.entries(choices).map(([key, value]) => `${key}: ${value}`).join(", ");
+  console.log(`  ${color("32", "✓")} created ${name} (${template} template${summary ? `, ${summary}` : ""})`);
 
   const pm = packageManager();
   if (options.install) {
     console.log(`  installing dependencies with ${pm}…\n`);
     const result = spawnSync(pm, ["install"], { cwd: target, stdio: "inherit", shell: process.platform === "win32" });
     if (result.status !== 0) console.log(`\n  ${color("33", "!")} ${pm} install failed; run it manually`);
+    for (const script of loaded.setup) {
+      const run = spawnSync(pm, ["run", script], { cwd: target, stdio: "inherit", shell: process.platform === "win32" });
+      if (run.status !== 0) console.log(`\n  ${color("33", "!")} ${pm} run ${script} failed; run it manually`);
+    }
   }
-  console.log(`\n  Next steps:\n\n    cd ${name}\n    ${pm} run dev\n`);
+  const later = options.install ? [] : [`${pm} install`, ...loaded.setup.map((script) => `${pm} run ${script}`)];
+  const steps = [`cd ${name}`, ...later, `${pm} run dev`].map((step) => `    ${step}`).join("\n");
+  console.log(`\n  Next steps:\n\n${steps}\n`);
 }
 
 main().catch((error) => {
