@@ -3,7 +3,7 @@
 import { Fragment, createElement as h } from "react";
 import { renderToReadableStream, renderToString } from "react-dom/server";
 import DefaultDocument, { DocumentContext } from "../document.js";
-import { ACCESS_FIELDS, accessStatus, isNotFound, readRedirect } from "./errors.js";
+import { accessLevels, accessStatus, isNotFound, readRedirect } from "./errors.js";
 import { flightScript } from "./flight.js";
 import { pageRequest, reportError } from "./instrumentation.js";
 import { localeFields, resolveProps } from "./pages.js";
@@ -119,17 +119,6 @@ async function renderView(routes, state, mode, sink, fields = {}) {
   await Promise.all(reports);
   return null;
 }
-
-/**
- * Segments that may catch an access error of `status`, innermost first. `not-found` files below the root only:
- * the root one renders as the not-found route. `forbidden` and `unauthorized` include the root segment, which
- * always has one (the built-in page when the app has none).
- */
-const accessLevels = (route, status) =>
-  route.segments
-    .map((segment, index) => (segment[ACCESS_FIELDS[status]] && (status !== 404 || index > 0) ? index : -1))
-    .filter((index) => index >= 0)
-    .reverse();
 
 /** State and result fields of a page whose segment `index` renders its fallback for `status`. */
 const accessFields = (status, index) => (status === 404 ? { notFound: index } : { access: { status, index } });

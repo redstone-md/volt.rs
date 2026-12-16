@@ -15,7 +15,7 @@ The first account you create is the admin. Sign up a second one in a private win
 | Server-side sessions in an encrypted cookie, revocable per device | `server/auth/sessions.rs`, `app/dashboard/page.tsx` |
 | Guards on loaders and actions (`signed_in`, `admin`) | `server/auth/guards.rs`, `server/account/mod.rs` |
 | Redirect to sign-in before rendering | `middleware.ts` |
-| 401 and 403 pages for refused guards | `app/error.tsx` (reads `error.status`) |
+| 401 and 403 pages when a guard refuses a page | `app/unauthorized.tsx`, `app/forbidden.tsx` |
 
 Users and sessions live in memory and are lost on restart; replace `UserStore` and `SessionStore` with a database.
 

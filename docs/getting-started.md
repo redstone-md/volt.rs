@@ -22,7 +22,7 @@ npm create volt-rs@latest my-app -- --template web
 | `default` | Todo list: a Rust loader, server actions and forms that work without JavaScript, shadcn/ui. |
 | `web` | The same pages without a Rust server, for static sites and route handlers. |
 | `blog` | Posts prerendered with `generateStaticParams`, `generateMetadata`, Open Graph images and an icon drawn with `ImageResponse`, `app/sitemap.ts`, `app/robots.ts`, an RSS feed built once (`force-static` route handler) and a like counter served by a Rust action and API route. |
-| `auth` | Sign-up and sign-in actions with field errors (`useActionState`), Argon2 password hashing, server-side sessions in a private cookie, `signed_in` and `admin` guards, `middleware.ts` redirecting to sign-in, and an `error.tsx` for the 401 and 403 that guards answer. |
+| `auth` | Sign-up and sign-in actions with field errors (`useActionState`), Argon2 password hashing, server-side sessions in a private cookie, `signed_in` and `admin` guards, `middleware.ts` redirecting to sign-in, and `unauthorized.tsx` / `forbidden.tsx` for pages a guard refuses. |
 | `dashboard` | Admin shell with a sidebar, KPI cards and an SVG revenue chart from a Rust loader, an orders table whose filters, search and pages live in the query string (`ctx.query()`), `loading.tsx`, and status changes through a Rust action with revalidation. Rust enums become TypeScript string unions. |
 
 `blog`, `auth` and `dashboard` are built on `default`: Tailwind CSS v4, shadcn/ui, the same components, styles and `AGENTS.md`.

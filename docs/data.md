@@ -396,7 +396,7 @@ async fn delete_post(ctx: Ctx) -> Result<StatusCode> { /* ... */ }
 
 - An action's guards run before its input is decoded, so a refused call never reveals what the input should look like.
 - `ctx.insert_extension(value)` attaches a value (one per type) to the request; `ctx.extension::<T>()` reads it back as `Option<T>` and `ctx.require_extension::<T>()` as a `Result`, a missing value being a 500 (the guard that provides it did not run). Rust middleware can attach values the same way.
-- A guard returns `Result<()>` with any error type that converts into `Error`. Loaders get the error as a page error (`unauthorized` and `forbidden` render the error page, `redirect("/login")` redirects), API routes as their response.
+- A guard returns `Result<()>` with any error type that converts into `Error`. Loaders get the error as a page error: in the App Router, `Error::unauthorized` and `Error::forbidden` render the page's nearest `unauthorized.tsx` or `forbidden.tsx` with status 401 or 403 (the page itself does not render), `redirect("/login")` redirects, and other errors render the error page. API routes get it as their response.
 - `Ctx::from_request(http::Request<Bytes>, State)` builds a context outside the server, to test guards and handlers.
 
 ## Ctx

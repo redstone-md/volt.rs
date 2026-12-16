@@ -5,6 +5,27 @@ const REDIRECT = "VOLT_REDIRECT";
 /** Segment file and route-module field of each access fallback status, as in Next.js. */
 export const ACCESS_FIELDS = { 401: "unauthorized", 403: "forbidden", 404: "notFound" };
 
+/**
+ * Segments that may catch an access error of `status`, innermost first. `not-found` files below the root only:
+ * the root one renders as the not-found route. `forbidden` and `unauthorized` include the root segment, which
+ * always has one (the built-in page when the app has none).
+ */
+export const accessLevels = (route, status) =>
+  route.segments
+    .map((segment, index) => (segment[ACCESS_FIELDS[status]] && (status !== 404 || index > 0) ? index : -1))
+    .filter((index) => index >= 0)
+    .reverse();
+
+/**
+ * A page whose Rust loader or guard answered 401 or 403 (`state.denied`) shows the nearest `unauthorized` or
+ * `forbidden` file, as if the page had called `unauthorized()` or `forbidden()`. The page itself does not render.
+ */
+export function withDeniedAccess(route, state) {
+  if (!state.denied || state.access) return state;
+  const index = accessLevels(route, state.denied)[0];
+  return index === undefined ? state : { ...state, access: { status: state.denied, index } };
+}
+
 export function notFound() {
   const error = new Error(NOT_FOUND);
   error.digest = NOT_FOUND;

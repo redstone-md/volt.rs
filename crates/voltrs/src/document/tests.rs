@@ -22,6 +22,7 @@ fn preloads_fonts() {
         action: None,
         not_found: None,
         access: None,
+        denied: None,
         global_error: false,
         build_id: String::new(),
         site: Site { name: String::new(), url: String::new() },
