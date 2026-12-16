@@ -202,6 +202,13 @@ await check("force-static runs a Rust loader without the visitor's cookies or qu
   assert.deepEqual((await data.json()).data, { user: null, query: null });
 });
 
+await check("client navigations give a loader the page's query, not the data endpoint's", async () => {
+  const data = await fetch(`${base}/_volt/data?path=${encodeURIComponent("/whoami?q=2")}`, {
+    headers: { cookie: "user=bob" },
+  });
+  assert.deepEqual((await data.json()).data, { user: "bob", query: "2" });
+});
+
 await check("a page remounts when a dynamic param changes", async () => {
   await page.goto(`${base}/items/1`, { waitUntil: "networkidle" });
   await page.click("#inc");

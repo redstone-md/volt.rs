@@ -12,6 +12,12 @@ async fn who(ctx: Ctx) -> Result<Who> {
     Ok(Who { user: ctx.cookie("user"), query: ctx.query_param("q") })
 }
 
+/// The same loader on a dynamic page: it sees the visitor's request.
+#[loader("/whoami")]
+async fn whoami(ctx: Ctx) -> Result<Who> {
+    Ok(Who { user: ctx.cookie("user"), query: ctx.query_param("q") })
+}
+
 fn main() {
     App::new().run();
 }

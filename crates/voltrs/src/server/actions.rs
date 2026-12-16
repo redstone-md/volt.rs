@@ -107,6 +107,8 @@ impl Server {
                 (replaced.unwrap_or_else(|| ctx.clone()), rewritten.unwrap_or_else(|| target.to_owned()))
             }
         };
+        // Loaders read the page's URL, not the data endpoint's own `?path=` query.
+        let ctx = ctx.with_request(target.parse().ok(), None);
         let (ctx, target) = (&ctx, target.as_str());
         let (pathname, search) = match target.split_once('?') {
             Some((p, s)) => (p.to_owned(), format!("?{s}")),
