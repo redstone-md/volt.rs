@@ -6,13 +6,18 @@ use serde::forward_to_deserialize_any;
 use super::{FormError, FormValue};
 use crate::file::{self, File};
 
-pub(super) struct Form(pub(super) Vec<(String, Vec<FormValue>)>);
+/// Form fields to deserialize. Struct fields missing from the form are added as empty values, so unchecked
+/// checkboxes read as `false` and absent lists as empty, except those in `left_out`.
+pub(super) struct Form {
+    pub(super) fields: Vec<(String, Vec<FormValue>)>,
+    pub(super) left_out: Vec<String>,
+}
 
 impl<'de> de::Deserializer<'de> for Form {
     type Error = FormError;
 
     fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, FormError> {
-        visitor.visit_map(FieldAccess { fields: self.0.into_iter(), value: None })
+        visitor.visit_map(FieldAccess { fields: self.fields.into_iter(), value: None })
     }
 
     fn deserialize_struct<V: Visitor<'de>>(
@@ -22,8 +27,8 @@ impl<'de> de::Deserializer<'de> for Form {
         visitor: V,
     ) -> Result<V::Value, FormError> {
         for name in names {
-            if !self.0.iter().any(|(k, _)| k == name) {
-                self.0.push(((*name).to_owned(), Vec::new()));
+            if !self.fields.iter().any(|(k, _)| k == name) && !self.left_out.iter().any(|k| k == name) {
+                self.fields.push(((*name).to_owned(), Vec::new()));
             }
         }
         self.deserialize_any(visitor)

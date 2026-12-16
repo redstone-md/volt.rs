@@ -46,6 +46,10 @@ await check("the admin guard answers 403 to other accounts", async () => {
   const response = await page.goto(`${base}/admin`);
   assert.equal(response.status(), 403);
   await page.getByText("Admins only").waitFor();
+  // The same forbidden.tsx after a client navigation.
+  await page.goto(`${base}/dashboard`);
+  await page.click('nav a[href="/admin"]');
+  await page.getByText("Admins only").waitFor();
   await context.close();
 });
 
@@ -66,6 +70,7 @@ await check("signing out revokes the session on the server", async () => {
   await page.waitForURL(`${base}/`);
   const response = await fetch(`${base}/dashboard`, { headers: { cookie: `session=${session}` } });
   assert.equal(response.status, 401);
+  assert.match(await response.text(), /Your session has ended/);
 });
 
 await admin.close();

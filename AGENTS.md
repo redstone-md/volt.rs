@@ -12,6 +12,7 @@ Instructions for coding agents working on the volt.rs repository. For apps built
 | `packages/volt-rs` | npm runtime (plain ESM + `.d.ts`): router, navigation hooks, `Link`, `Form`, `Image`, `Script`, metadata, actions client, SSR and hydration entries, `volt` bin shim. |
 | `packages/create-volt-rs` | `npm create volt-rs` scaffolder; copies the CLI templates at pack time. |
 | `docs/` | User documentation. Keep it in sync with behavior. |
+| `site/` | Landing page and documentation site, a volt app exported to GitHub Pages by `.github/workflows/site.yml`. The docs pages are generated from `docs/`; benchmark figures are in `site/lib/data.ts`. |
 
 ## Commands
 
@@ -52,3 +53,4 @@ Templates live in `crates/voltrs-cli/templates/<name>`. A `template.json` with `
 - Conventional prefixes only: `feat:`, `fix:`, `chore:`. One short imperative line, lowercase, no trailing period.
 - No AI attribution of any kind in commits, code, docs or PRs.
 - Versions start at 0.0.1. `0.0.x` for minor changes, `0.x.0` for versions, `x.0.0` for transitional releases. The workspace version, `packages/*/package.json` and the template `{{version}}` must match.
+- Every release re-measures the benchmarks and updates them everywhere they are shown: `docs/benchmarks.md` (new results section, old ones kept), the tables in both READMEs and the landing page. The steps are in `docs/benchmarks.md#updating-the-numbers`.

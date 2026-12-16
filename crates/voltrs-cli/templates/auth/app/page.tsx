@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 const layers = [
   ["middleware.ts", "redirects to /sign-in when there is no session cookie, before anything renders"],
   ["server/auth/guards.rs", "checks the session on every loader and action, hands the user to the handler"],
-  ["app/error.tsx", "shows a sign-in link for 401 and an admins-only notice for 403"],
+  ["unauthorized.tsx / forbidden.tsx", "render with 401 or 403 when a guard refuses the page"],
   ["server/auth/sessions.rs", "keeps sessions on the server, so signing out revokes them"],
 ];
 

@@ -22,4 +22,4 @@ The repository layout, commands and code conventions are described in [AGENTS.md
 
 ## Releases
 
-Maintainers tag `vX.Y.Z` on `main`. CI builds the `volt` binaries for Linux, macOS and Windows, publishes the npm packages (`volt-rs`, `@volt-rs/cli-*`, `create-volt-rs`) and the crates (`voltrs-macros`, `voltrs`, `voltrs-cli`).
+Before tagging, maintainers re-run the benchmarks and update `docs/benchmarks.md`, both READMEs and the landing page ([steps](docs/benchmarks.md#updating-the-numbers)). Maintainers tag `vX.Y.Z` on `main`. CI builds the `volt` binaries for Linux, macOS and Windows, publishes the npm packages (`volt-rs`, `@volt-rs/cli-*`, `create-volt-rs`) and the crates (`voltrs-macros`, `voltrs`, `voltrs-cli`).

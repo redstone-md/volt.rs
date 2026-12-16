@@ -6,6 +6,9 @@
 - `volt new` and `npm create volt-rs` take `--db` and `--cache` for templates that declare such `options` in `template.json`; a template can also run package scripts after install (`setup`) and leave out files of the template it extends (`exclude`).
 - Loaders now see the page's query string on client navigations; they used to read the `/_volt/data` request's own query, so `ctx.query_param()` was empty until a reload.
 - Three more templates for `volt new` and `npm create volt-rs`, all on Tailwind CSS v4 and shadcn/ui. `blog` prerenders posts and draws their Open Graph images with `ImageResponse`, generates the sitemap, robots and an RSS feed, and counts likes in Rust. `auth` has sign-up and sign-in with Argon2 hashing, server-side sessions in a private cookie, guards, middleware and the 401 and 403 pages. `dashboard` is an admin shell with KPI cards, a revenue chart and an orders table filtered through the query string, with status changes as Rust actions. `node e2e/run.mjs template:<name>` builds and tests a scaffolded template. A template's `template.json` can name another template in `extends`, and only its own files are copied over that one.
+- A Rust loader or guard that answers `Error::forbidden` or `Error::unauthorized` renders the page's nearest `forbidden.tsx` or `unauthorized.tsx` with status 403 or 401, on the server and after client navigation, instead of the error page.
+- Forms and query strings decoded into a struct with `#[serde(default)]` (`ctx.query()`, action inputs) fill absent fields from the default instead of failing with `missing field`.
+- Apps built with Rust 1.97 pass `cargo clippy -- -D warnings` again: the `unexpected_cfgs` warnings from `inventory`'s registration (`target_os = "qnx"`) are allowed where volt's macros expand.
 
 ## 0.0.6
 

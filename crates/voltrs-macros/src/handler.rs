@@ -166,6 +166,14 @@ fn action(args: TokenStream, sig: Signature) -> syn::Result<TokenStream> {
         None => (None, quote!(::core::option::Option::None)),
     };
     let call = sig.call(sig.input.as_ref().map(|_| quote!(input)));
+    let registration = register(quote! {
+        ::voltrs::__private::ActionDef {
+            name: #name_str,
+            handler: #wrapper,
+            input: #input_ts,
+            output: <<#output as ::voltrs::__private::Output>::Ok as ::voltrs::__private::Type>::ts,
+        }
+    });
     Ok(quote! {
         #item
 
@@ -182,14 +190,7 @@ fn action(args: TokenStream, sig: Signature) -> syn::Result<TokenStream> {
             })
         }
 
-        ::voltrs::__private::inventory::submit! {
-            ::voltrs::__private::ActionDef {
-                name: #name_str,
-                handler: #wrapper,
-                input: #input_ts,
-                output: <<#output as ::voltrs::__private::Output>::Ok as ::voltrs::__private::Type>::ts,
-            }
-        }
+        #registration
     })
 }
 
@@ -202,6 +203,13 @@ fn loader(args: TokenStream, sig: Signature) -> syn::Result<TokenStream> {
     let wrapper = format_ident!("__voltrs_loader_{}", item.sig.ident);
     let output = sig.output("a loader")?;
     let call = sig.call(None);
+    let registration = register(quote! {
+        ::voltrs::__private::LoaderDef {
+            route: #route,
+            handler: #wrapper,
+            output: <<#output as ::voltrs::__private::Output>::Ok as ::voltrs::__private::Type>::ts,
+        }
+    });
     Ok(quote! {
         #item
 
@@ -214,13 +222,7 @@ fn loader(args: TokenStream, sig: Signature) -> syn::Result<TokenStream> {
             })
         }
 
-        ::voltrs::__private::inventory::submit! {
-            ::voltrs::__private::LoaderDef {
-                route: #route,
-                handler: #wrapper,
-                output: <<#output as ::voltrs::__private::Output>::Ok as ::voltrs::__private::Type>::ts,
-            }
-        }
+        #registration
     })
 }
 
@@ -230,6 +232,9 @@ fn sitemap(args: &TokenStream, sig: Signature) -> syn::Result<TokenStream> {
     let item = &sig.item;
     let wrapper = format_ident!("__voltrs_sitemap_{}", item.sig.ident);
     let call = sig.call(None);
+    let registration = register(quote! {
+        ::voltrs::__private::SitemapDef { handler: #wrapper }
+    });
     Ok(quote! {
         #item
 
@@ -241,9 +246,7 @@ fn sitemap(args: &TokenStream, sig: Signature) -> syn::Result<TokenStream> {
             ::std::boxed::Box::pin(async move { ::voltrs::__private::Output::into_result(#call) })
         }
 
-        ::voltrs::__private::inventory::submit! {
-            ::voltrs::__private::SitemapDef { handler: #wrapper }
-        }
+        #registration
     })
 }
 
@@ -255,6 +258,9 @@ fn api(method: &str, args: TokenStream, sig: Signature) -> syn::Result<TokenStre
     let item = &sig.item;
     let wrapper = format_ident!("__voltrs_api_{}", item.sig.ident);
     let call = sig.call(None);
+    let registration = register(quote! {
+        ::voltrs::__private::ApiDef { method: #method, path: #path, handler: #wrapper }
+    });
     Ok(quote! {
         #item
 
@@ -271,8 +277,17 @@ fn api(method: &str, args: TokenStream, sig: Signature) -> syn::Result<TokenStre
             })
         }
 
-        ::voltrs::__private::inventory::submit! {
-            ::voltrs::__private::ApiDef { method: #method, path: #path, handler: #wrapper }
-        }
+        #registration
     })
+}
+
+/// Registers a handler definition with `inventory`. Its `submit!` expands in the app crate with `cfg`s that newer
+/// compilers do not know (`target_os = "qnx"`), which `-D warnings` would turn into errors there.
+fn register(definition: TokenStream) -> TokenStream {
+    quote! {
+        #[allow(unexpected_cfgs)]
+        const _: () = {
+            ::voltrs::__private::inventory::submit! { #definition }
+        };
+    }
 }

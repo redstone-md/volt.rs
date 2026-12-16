@@ -90,7 +90,11 @@ impl Server {
         } else {
             ctx
         };
-        let data = self.load(ctx, &entry.id, &params).await?;
+        let (data, denied) = match self.load(ctx, &entry.id, &params).await {
+            Ok(data) => (data, None),
+            Err(error) if !entry.pages && denies_access(&error) => (Value::Null, Some(error.status().as_u16())),
+            Err(error) => return Err(error),
+        };
         let mounted = from.map_or(&[][..], |from| &from.segments[..]);
         let slots = self.slots(ctx, &build, &entry.segments, pathname, false, mounted).await?;
         if entry.force_static {
@@ -99,8 +103,10 @@ impl Server {
                 request.cache_tag(&tag);
             }
         }
-        let mut state = self.state(entry.id.clone(), pathname, search, params.to_json(), data, 200, None);
+        let status = denied.unwrap_or(200);
+        let mut state = self.state(entry.id.clone(), pathname, search, params.to_json(), data, status, None);
         state.slots = slots;
+        state.denied = denied;
         Ok(state)
     }
 
@@ -211,6 +217,7 @@ impl Server {
             action: None,
             not_found: None,
             access: None,
+            denied: None,
             global_error: false,
             build_id: self.current().manifest.build_id.clone(),
             site: Site { name: self.config.site.name.clone(), url: self.config.site_url().to_owned() },
@@ -223,4 +230,9 @@ impl Server {
             request: None,
         }
     }
+}
+
+/// A 401 or 403 from an App Router loader or its guards, shown with the route's `unauthorized` or `forbidden` file.
+fn denies_access(error: &Error) -> bool {
+    *error.kind() == ErrorKind::Status && matches!(error.status().as_u16(), 401 | 403)
 }
