@@ -11,8 +11,8 @@ export function InviteForm({ slug }: { slug: string }) {
   const [state, dispatch, pending, error] = useActionState(inviteMember, null);
   const [copied, setCopied] = useState(false);
   return (
-    <div className="grid gap-4">
-      <form action={dispatch} className="grid gap-4 sm:grid-cols-[1fr_10rem_auto] sm:items-end">
+    <div className="grid grid-cols-1 gap-4">
+      <form action={dispatch} className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_10rem_auto] sm:items-end">
         <input type="hidden" name="slug" value={slug} />
         <FormField name="email" label="Email" type="email" autoComplete="off" error={error} />
         <div className="grid gap-2">
@@ -33,7 +33,7 @@ export function InviteForm({ slug }: { slug: string }) {
       </form>
       {error && !error.fieldErrors && <p className="text-sm text-destructive">{error.message}</p>}
       {state && !error && (
-        <div className="grid gap-2 rounded-md border bg-muted/40 p-3 text-sm">
+        <div className="grid grid-cols-1 gap-2 rounded-md border bg-muted/40 p-3 text-sm">
           <p>{state.message}</p>
           <div className="flex gap-2">
             <code className="min-w-0 flex-1 truncate rounded bg-background px-2 py-1 font-mono text-xs">{state.link}</code>

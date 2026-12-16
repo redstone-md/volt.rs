@@ -26,7 +26,7 @@ export function AppShell({ links, viewer, children }: AppShellProps) {
     : links;
   const active = (href: string) => pathname === href || (href !== "/admin" && pathname.startsWith(`${href}/`));
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[16rem_1fr]">
+    <div className="min-h-screen lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
       <aside className="flex flex-col border-b bg-card/40 lg:sticky lg:top-0 lg:h-screen lg:border-r lg:border-b-0">
         <div className="flex h-16 items-center px-5">
           <Brand />

@@ -15,7 +15,7 @@ export default function TeamPage({ data }: PageProps<"/teams/[slug]">) {
   return (
     <>
       <TeamHeader team={team} />
-      <div className="grid gap-6">
+      <div className="grid grid-cols-1 gap-6">
         <SettingsSection title="Members" description={`${data.members.length} people in ${team.name}.`}>
           <MembersList slug={team.slug} members={data.members} viewer={viewer} role={role} />
         </SettingsSection>
