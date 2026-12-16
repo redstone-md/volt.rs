@@ -18,6 +18,8 @@ npm create volt-rs@latest my-app
 cd my-app && npm run dev
 ```
 
+Шаблоны: `default` (задачи с действиями на Rust), `web` (без Rust), `blog` (статические посты, Open Graph-картинки, RSS), `auth` (вход, сессии, guards, middleware) и `dashboard` (админка с графиком и таблицами с фильтрами), все на Tailwind CSS и shadcn/ui. Выбор: `npm create volt-rs@latest my-app -- --template auth`; подробнее в [Getting started](https://github.com/redstone-md/volt.rs/blob/main/docs/getting-started.md#create-an-app).
+
 ## Оглавление
 
 - [Зачем](#зачем)
