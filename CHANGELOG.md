@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `store` template: a full online store on top of `fullstack`. Catalog with a category tree, filters and search; variants; a cart in the cache that follows the visitor into their account; checkout that reserves stock across warehouses by priority; Stripe Checkout, YooKassa and cash on delivery behind one payment trait with verified, idempotent webhooks; unpaid orders released after a timeout; an admin panel for products, categories, warehouses, stock moves, orders and API keys; and a JSON import API plus the CommerceML 2 protocol used by 1C. Runs on SQLite, PostgreSQL, MySQL or MongoDB.
 - Three more templates for `volt new` and `npm create volt-rs`, all on Tailwind CSS v4 and shadcn/ui. `blog` prerenders posts and draws their Open Graph images with `ImageResponse`, generates the sitemap, robots and an RSS feed, and counts likes in Rust. `auth` has sign-up and sign-in with Argon2 hashing, server-side sessions in a private cookie, guards, middleware and the 401 and 403 pages. `dashboard` is an admin shell with KPI cards, a revenue chart and an orders table filtered through the query string, with status changes as Rust actions. `node e2e/run.mjs template:<name>` builds and tests a scaffolded template. A template's `template.json` can name another template in `extends`, and only its own files are copied over that one.
 
 ## 0.0.6

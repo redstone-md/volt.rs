@@ -34,7 +34,7 @@ sed -i 's|^voltrs = "0.0.6"|voltrs = { path = "../path/to/volt.rs/crates/voltrs"
 npm install && ../path/to/volt.rs/target/debug/volt build && ./target/release/app
 ```
 
-Fixture apps and the `blog`, `auth` and `dashboard` templates have browser tests: `node e2e/run.mjs <fixture>` or `node e2e/run.mjs template:<name>` (the `auth` template needs `VOLT_SECRET`, 32+ bytes).
+Fixture apps and the `blog`, `auth`, `dashboard` and `store` templates have browser tests: `node e2e/run.mjs <fixture>` or `node e2e/run.mjs template:<name>` (the `auth` template needs `VOLT_SECRET`, 32+ bytes).
 
 Templates live in `crates/voltrs-cli/templates/<name>`. A `template.json` with `{ "extends": "default" }` makes a template hold only the files it adds or replaces.
 
