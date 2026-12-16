@@ -1,0 +1,8 @@
+[site]
+name = "{{name}}"
+url = "http://localhost:3000"
+
+[server]
+port = 3000
+# Saves about 2.5 MB per render worker; nothing in this app stringifies functions during SSR.
+function_source = false

@@ -120,12 +120,8 @@ impl TokenRepository for SqlTokens {
         let Some(row) = row else { return Ok(None) };
         // Only the request that actually deletes the row may use it, so a link works once even under a race.
         let deleted = token::Entity::delete_by_id(hash).exec(&self.db).await.or_internal("cannot use the token")?;
-        Ok((deleted.rows_affected == 1).then(|| Token {
-            hash: row.hash,
-            user_id: row.user_id,
-            purpose,
-            expires_at: row.expires_at,
-        }))
+        let token = Token { hash: row.hash, user_id: row.user_id, purpose, expires_at: row.expires_at };
+        Ok((deleted.rows_affected == 1).then_some(token))
     }
 
     async fn delete_for_user(&self, user_id: &str) -> Result<()> {

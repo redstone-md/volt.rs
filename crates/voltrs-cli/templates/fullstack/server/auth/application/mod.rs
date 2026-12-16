@@ -3,7 +3,7 @@
 mod accounts;
 mod oauth;
 mod recovery;
-mod secrets;
+pub mod secrets;
 mod sessions;
 mod validation;
 
