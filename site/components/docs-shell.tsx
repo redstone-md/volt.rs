@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "volt-rs/link";
 
-import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site/footer";
+import { SiteHeader } from "@/components/site/header";
 import type { Section, TocEntry } from "@/lib/docs";
 
 function Nav({ sections, current }: { sections: Section[]; current?: string }) {
@@ -68,6 +69,7 @@ export function DocsShell({ sections, current, toc, children }: { sections: Sect
           </aside>
         )}
       </div>
+      <SiteFooter />
     </>
   );
 }

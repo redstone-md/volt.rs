@@ -47,3 +47,19 @@ export function CopyCommand({ className = "", cmd = "npm create volt-rs@latest m
     </button>
   );
 }
+
+/** A plain "Copy" button for a longer block of text. */
+export function CopyButton({ text, className = "" }: { text: string; className?: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      className={className}
+      onClick={async () => {
+        try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); } catch { setDone(false); }
+      }}
+    >
+      {done ? "Copied" : "Copy"}
+    </button>
+  );
+}

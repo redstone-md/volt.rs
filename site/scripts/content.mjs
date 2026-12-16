@@ -83,7 +83,7 @@ async function convert(slug) {
 const listed = SECTIONS.flatMap(([, s]) => s);
 const missing = (await readdir(docsDir)).filter((f) => f.endsWith(".md")).map((f) => f.slice(0, -3)).filter((s) => !listed.includes(s));
 if (missing.length) {
-  console.error(`docs not listed in site/scripts/docs.mjs SECTIONS: ${missing.join(", ")}`);
+  console.error(`docs not listed in site/scripts/content.mjs SECTIONS: ${missing.join(", ")}`);
   process.exit(1);
 }
 
@@ -94,3 +94,51 @@ const sections = SECTIONS.map(([name, slugs]) => ({ name, pages: slugs.map((s) =
 await mkdir(join(root, "content"), { recursive: true });
 await writeFile(join(root, "content", "docs.json"), JSON.stringify({ sections, pages }));
 console.log(`docs: ${pages.length} pages written to content/docs.json`);
+
+const plain = new Marked({ gfm: true });
+
+// Changelog: one entry per `## <version>` section of CHANGELOG.md.
+const changelogMd = await readFile(join(root, "..", "CHANGELOG.md"), "utf8");
+const releases = [];
+for (const part of changelogMd.split(/^## /m).slice(1)) {
+  const [heading, ...rest] = part.split("\n");
+  const items = plain.lexer(rest.join("\n")).filter((t) => t.type === "list").flatMap((l) => l.items.map((i) => plain.parseInline(i.text)));
+  releases.push({ version: heading.trim(), items: items });
+}
+await writeFile(join(root, "content", "changelog.json"), JSON.stringify(releases));
+console.log(`changelog: ${releases.length} releases written to content/changelog.json`);
+
+// Templates: template.json and the feature table of each template's README.
+const templatesDir = join(root, "..", "crates", "voltrs-cli", "templates");
+const templates = {};
+for (const name of (await readdir(templatesDir)).sort()) {
+  const readme = await readFile(join(templatesDir, name, "README.md"), "utf8").catch(() => "");
+  const meta = JSON.parse(await readFile(join(templatesDir, name, "template.json"), "utf8").catch(() => "{}"));
+  const tables = plain.lexer(readme).filter((t) => t.type === "table");
+  const table = tables.find((t) => /feature/i.test(t.header[0]?.text ?? ""));
+  const env = tables.find((t) => /variable/i.test(t.header[0]?.text ?? ""));
+  templates[name] = {
+    extends: meta.extends ?? null,
+    options: meta.options ?? {},
+    tags: meta.tags ?? [],
+    features: (table?.rows ?? []).map((r) => ({ feature: plain.parseInline(r[0].text), where: plain.parseInline(r[1].text) })),
+    env: (env?.rows ?? []).map((r) => ({ name: plain.parseInline(r[0].text), purpose: plain.parseInline(r[1].text) })),
+  };
+}
+await writeFile(join(root, "content", "templates.json"), JSON.stringify(templates));
+console.log(`templates: ${Object.keys(templates).length} written to content/templates.json`);
+
+// Next.js compatibility: the tables and the "Not supported yet" list of docs/migrating-from-nextjs.md.
+const migrating = plain.lexer(await readFile(join(docsDir, "migrating-from-nextjs.md"), "utf8"));
+const compat = [];
+let heading = "";
+for (const t of migrating) {
+  if (t.type === "heading" && t.depth === 2) heading = t.text;
+  const status = /unchanged/i.test(heading) ? "same" : /changes/i.test(heading) ? "changed" : /not supported/i.test(heading) ? "missing" : null;
+  if (!status) continue;
+  const link = (html) => html.replace(/href="(?:\.\/)?([a-z0-9-]+)\.md(#[^"]*)?"/g, (_m, slug, hash = "") => `href="${docHref(slug, hash)}"`);
+  if (t.type === "table") for (const r of t.rows) compat.push({ status, next: link(plain.parseInline(r[0].text)), volt: link(plain.parseInline(r[1].text)) });
+  if (t.type === "list") for (const i of t.items) compat.push({ status, next: link(plain.parseInline(i.text)), volt: "" });
+}
+await writeFile(join(root, "content", "compat.json"), JSON.stringify(compat));
+console.log(`compat: ${compat.length} rows written to content/compat.json`);

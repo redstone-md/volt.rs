@@ -1,4 +1,7 @@
-import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { MemoryPlayer } from "@/components/bench/memory";
+import TodoDemo from "@/components/demos/todo";
+import { SiteFooter } from "@/components/site/footer";
+import { FEATURES } from "@/lib/features";
 import LightRays from "@/components/rb/LightRays";
 import BlurText from "@/components/rb/BlurText";
 import ShinyText from "@/components/rb/ShinyText";
@@ -10,7 +13,7 @@ import DarkVeil from "@/components/rb/DarkVeil";
 import { Marquee } from "@/components/magicui/marquee";
 import Link from "volt-rs/link";
 import { CopyCommand, RUST, TSX, highlight } from "@/components/shared";
-import { SiteHeader } from "@/components/site-header";
+import { SiteHeader } from "@/components/site/header";
 import { DOCS, IMPORTS, M, TRACE } from "@/lib/data";
 import { TEMPLATES } from "@/lib/templates";
 
@@ -54,24 +57,26 @@ const bento = [
 
 export default function Home() {
   return (
-    <main>
+    <>
       <SiteHeader />
+      <main>
 
       <section className="relative isolate flex min-h-[100svh] flex-col items-center justify-center overflow-hidden px-5 pt-28 pb-16 text-center">
         <div className="absolute inset-0 -z-10">
           <LightRays raysOrigin="top-center" raysColor="#ffe9a3" raysSpeed={0.8} lightSpread={0.9} rayLength={1.6} followMouse mouseInfluence={0.08} noiseAmount={0.05} distortion={0.04} />
         </div>
         <div className="absolute inset-x-0 bottom-0 -z-10 h-48 bg-gradient-to-b from-transparent to-ink" />
-        <a href="#numbers" className="mb-8 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-sm backdrop-blur">
+        <Link href="/benchmarks" className="mb-8 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-sm backdrop-blur">
           <span className="rounded-full bg-volt px-2 py-0.5 text-xs font-semibold text-black">0.0.6</span>
           <ShinyText text={`Measured against Next.js ${M.next} on ${M.date}`} speed={3} />
-        </a>
+        </Link>
         <h1 className="max-w-4xl text-5xl font-semibold leading-[1.02] tracking-tight sm:text-7xl md:text-8xl">
           <BlurText text="React on a Rust server" delay={120} animateBy="words" direction="top" className="justify-center" />
         </h1>
         <p className="mt-7 max-w-2xl text-lg text-white/65 sm:text-xl">Your Next.js App Router pages and <code className="font-mono text-white/85">next/*</code> imports, served by one native binary. Rust loaders and actions, React on embedded QuickJS, no Node.js in production.</p>
         <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
           <StarBorder as={Link} href="/docs/getting-started" color="#ffd60a" duration={5}>Start a project</StarBorder>
+          <Link href="/templates" className="rounded-full border border-white/15 px-5 py-3 text-sm backdrop-blur hover:bg-white/10">Try a template</Link>
           <CopyCommand className="flex items-center gap-4 rounded-full border border-white/15 bg-white/5 px-5 py-3 font-mono text-sm backdrop-blur hover:bg-white/10" />
         </div>
         <div className="mt-16 grid w-full max-w-4xl grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 backdrop-blur md:grid-cols-4">
@@ -100,59 +105,61 @@ export default function Home() {
       </section>
 
       <section className="mx-auto max-w-6xl px-5 pb-28">
-        <SpotlightCard className="rounded-3xl border border-white/10 bg-white/[.03] p-6 sm:p-8" spotlightColor="rgba(255,214,10,0.18)">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h3 className="text-2xl font-semibold">Memory through an 80 second run</h3>
-              <p className="text-sm text-white/55">Idle, 64 connections, static page, 256 connections, rest. RSS of every server process.</p>
-            </div>
-            <div className="flex gap-5 text-sm"><span className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-volt" />volt.rs</span><span className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-white/40" />Next.js</span></div>
-          </div>
-          <div className="h-72 w-full">
-            <ResponsiveContainer>
-              <AreaChart data={TRACE} margin={{ left: -18, right: 8, top: 8 }}>
-                <defs>
-                  <linearGradient id="gv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffd60a" stopOpacity={0.6} /><stop offset="1" stopColor="#ffd60a" stopOpacity={0.05} /></linearGradient>
-                  <linearGradient id="gn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity={0.25} /><stop offset="1" stopColor="#fff" stopOpacity={0.02} /></linearGradient>
-                </defs>
-                <CartesianGrid stroke="rgba(255,255,255,.06)" vertical={false} />
-                <XAxis dataKey="t" stroke="rgba(255,255,255,.35)" tickFormatter={(t) => `${t}s`} interval={9} fontSize={12} />
-                <YAxis stroke="rgba(255,255,255,.35)" fontSize={12} unit=" MB" width={70} ticks={[0, 100, 200, 300]} domain={[0, 360]} />
-                <Tooltip contentStyle={{ background: "#111", border: "1px solid rgba(255,255,255,.15)", borderRadius: 12 }} formatter={(v, n) => [`${v} MB`, n === "volt" ? "volt.rs" : "Next.js"]} labelFormatter={(t) => `${t} s`} />
-                <ReferenceLine y={70} stroke="rgba(255,255,255,.5)" strokeDasharray="4 4" label={{ value: "70 MB budget", fill: "rgba(255,255,255,.7)", fontSize: 12, position: "insideTopLeft", dy: -18, dx: 8 }} />
-                <Area type="monotone" dataKey="next" stroke="rgba(255,255,255,.5)" fill="url(#gn)" strokeWidth={2} />
-                <Area type="monotone" dataKey="volt" stroke="#ffd60a" fill="url(#gv)" strokeWidth={2.5} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </SpotlightCard>
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
+          <h2 className="max-w-2xl text-4xl font-semibold tracking-tight sm:text-5xl">Memory through an 80 second run</h2>
+          <Link href="/benchmarks" className="rounded-full border border-white/15 bg-white/5 px-5 py-2.5 text-sm hover:bg-white/10">Every benchmark</Link>
+        </div>
+        <MemoryPlayer />
       </section>
 
       <section id="code" className="mx-auto max-w-6xl px-5 pb-28">
-        <h2 className="mb-10 max-w-2xl text-4xl font-semibold tracking-tight sm:text-5xl">Rust on the server, React in the page</h2>
-        <div className="grid gap-5 md:grid-cols-2">
-          {[["server/main.rs", RUST], ["app/page.tsx", TSX]].map(([f, src]) => (
-            <SpotlightCard key={f} className="rounded-2xl border border-white/10 bg-white/[.03] p-0" spotlightColor="rgba(255,214,10,0.12)">
-              <div className="flex items-center gap-2 border-b border-white/10 px-5 py-3 font-mono text-xs text-white/50"><i className="size-2.5 rounded-full bg-white/15" /><i className="size-2.5 rounded-full bg-white/15" /><i className="size-2.5 rounded-full bg-white/15" /><span className="ml-2">{f}</span></div>
-              <pre className="overflow-x-auto p-5 font-mono text-[13px] leading-relaxed text-white/80" dangerouslySetInnerHTML={{ __html: highlight(src, "text-volt", "text-emerald-300") }} />
-            </SpotlightCard>
-          ))}
+        <h2 className="max-w-2xl text-4xl font-semibold tracking-tight sm:text-5xl">Rust on the server, React in the page</h2>
+        <p className="mt-4 max-w-2xl text-white/60">The default template, running below. Add a todo or tick one off and the log shows the Rust loader and action the real server runs.</p>
+        <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+          <div className="space-y-5">
+            {[["server/main.rs", RUST], ["app/page.tsx", TSX]].map(([f, src]) => (
+              <div key={f} className="overflow-hidden rounded-2xl border border-white/10 bg-[#0e0e12]">
+                <div className="border-b border-white/10 px-4 py-2.5 font-mono text-xs text-white/50">{f}</div>
+                <pre className="overflow-x-auto p-4 font-mono text-[12.5px] leading-relaxed text-white/80" dangerouslySetInnerHTML={{ __html: highlight(src, "text-volt", "text-emerald-300") }} />
+              </div>
+            ))}
+          </div>
+          <TodoDemo height="h-[470px]" />
         </div>
-        <p className="mt-6 max-w-2xl text-white/55">The TypeScript client is generated from the Rust types. Change a struct and the compiler names the page that broke.</p>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-5 pb-28">
+        <h2 className="max-w-2xl text-4xl font-semibold tracking-tight sm:text-5xl">What you get</h2>
+        <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map((f) => (
+            <Link key={f.slug} href={`/features/${f.slug}`}>
+              <SpotlightCard className="h-full rounded-2xl border border-white/10 bg-white/[.03] !p-6 transition hover:border-white/25" spotlightColor="rgba(255,214,10,0.14)">
+                <div className="text-lg font-medium">{f.title}</div>
+                <div className="mt-2 text-sm text-white/55">{f.short}</div>
+              </SpotlightCard>
+            </Link>
+          ))}
+          <Link href="/docs">
+            <SpotlightCard className="h-full rounded-2xl border border-dashed border-white/15 !p-6 transition hover:border-white/30" spotlightColor="rgba(255,214,10,0.14)">
+              <div className="text-lg font-medium">Documentation</div>
+              <div className="mt-2 text-sm text-white/55">{DOCS.length} guides, from the first app to deployment.</div>
+            </SpotlightCard>
+          </Link>
+        </div>
       </section>
 
       <section className="mx-auto max-w-6xl px-5 pb-28">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div className="max-w-2xl">
             <h2 className="text-4xl font-semibold tracking-tight sm:text-5xl">Start from a template</h2>
-            <p className="mt-4 text-white/60">Five complete apps, from a todo list to a blog with share images and an admin dashboard.</p>
+            <p className="mt-4 text-white/60">{TEMPLATES.length} complete apps, from a todo list to an online store. Each one runs live on its page.</p>
           </div>
-          <Link href="/templates" className="rounded-full border border-white/15 bg-white/5 px-5 py-2.5 text-sm hover:bg-white/10">See all templates</Link>
+          <Link href="/templates" className="rounded-full border border-white/15 bg-white/5 px-5 py-2.5 text-sm hover:bg-white/10">Compare templates</Link>
         </div>
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="mt-10 grid grid-cols-2 gap-3 md:grid-cols-4">
           {TEMPLATES.map((t) => (
-            <Link key={t.name} href={`/templates#${t.name}`} className="group overflow-hidden rounded-2xl border border-white/10 bg-white/[.03] transition hover:border-white/30">
-              <img src={t.shots[0].src} alt="" loading="lazy" className="aspect-[16/10] w-full bg-white object-cover object-top opacity-90 transition group-hover:opacity-100" />
+            <Link key={t.name} href={`/templates/${t.name}`} className="group overflow-hidden rounded-2xl border border-white/10 bg-white/[.03] transition hover:border-white/30">
+              <img src={t.shots[0].src} alt="" loading="lazy" className="aspect-[16/10] w-full object-cover object-top opacity-90 transition group-hover:opacity-100" />
               <span className="block px-4 pt-3 font-medium">{t.title}</span>
               <span className="block px-4 pb-4 font-mono text-xs text-white/45">--template {t.name}</span>
             </Link>
@@ -160,29 +167,13 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="docs" className="mx-auto max-w-6xl px-5 pb-28">
-        <h2 className="mb-10 text-4xl font-semibold tracking-tight sm:text-5xl">Documentation</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {DOCS.map(([t, f, d]) => (
-            <Link key={f} href={`/docs/${f}`}>
-              <SpotlightCard className="h-full rounded-2xl border border-white/10 bg-white/[.03] p-5 transition hover:border-white/25" spotlightColor="rgba(255,214,10,0.14)">
-                <div className="font-medium">{t}</div><div className="mt-1 text-sm text-white/50">{d}</div>
-              </SpotlightCard>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <section className="relative isolate mx-auto mb-16 max-w-6xl overflow-hidden rounded-3xl border border-white/10 px-6 py-24 text-center">
+      <section className="relative isolate mx-auto mb-24 max-w-6xl overflow-hidden rounded-3xl border border-white/10 px-6 py-24 text-center">
         <div className="absolute inset-0 -z-10"><DarkVeil color="#ffd60a" speed={0.5} brightness={0.9} /></div>
         <h2 className="mx-auto max-w-2xl text-4xl font-semibold tracking-tight sm:text-6xl">One command to a running app</h2>
         <div className="mt-8 flex justify-center"><CopyCommand className="flex items-center gap-4 rounded-full border border-white/20 bg-black/50 px-6 py-3.5 font-mono text-sm backdrop-blur hover:bg-black/70" /></div>
       </section>
-
-      <footer className="mx-auto flex max-w-6xl flex-wrap justify-between gap-4 px-5 pb-12 text-sm text-white/45">
-        <span>MIT licence. Not affiliated with Vercel or Next.js.</span>
-        <Link href="/docs/benchmarks" className="hover:text-white">Benchmarks are measured again on every release</Link>
-      </footer>
-    </main>
+      </main>
+      <SiteFooter />
+    </>
   );
 }

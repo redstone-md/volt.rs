@@ -1,44 +1,83 @@
 import type { Metadata } from "volt-rs";
 import Link from "volt-rs/link";
 
-import { SiteHeader } from "@/components/site-header";
-import { TemplateCard } from "@/components/template-card";
+import { PageHero, Section } from "@/components/site/page-hero";
+import { SiteFooter } from "@/components/site/footer";
+import { SiteHeader } from "@/components/site/header";
 import { TEMPLATES } from "@/lib/templates";
 
 export const metadata: Metadata = {
   title: "Templates",
-  description: "Starter apps for volt.rs: a todo list, a React-only site, a blog with share images, accounts with sessions and an admin dashboard.",
+  description: "Eight starter apps for volt.rs, from a todo list to an online store, each with a live demo you can click through.",
 };
+
+// What each template has, for the comparison table. Columns follow TEMPLATES order.
+const MATRIX: [string, string[]][] = [
+  ["Rust server", ["default", "blog", "auth", "dashboard", "fullstack", "saas", "store"]],
+  ["Static export", ["web"]],
+  ["Accounts and sessions", ["auth", "fullstack", "saas", "store"]],
+  ["GitHub, Google, Discord sign-in", ["fullstack", "saas", "store"]],
+  ["SQL or MongoDB, Redis", ["fullstack", "saas", "store"]],
+  ["Teams and roles", ["saas"]],
+  ["Payments", ["saas", "store"]],
+  ["Admin area", ["auth", "dashboard", "fullstack", "saas", "store"]],
+  ["Share images and feeds", ["blog"]],
+];
 
 export default function Templates() {
   return (
     <>
       <SiteHeader current="templates" />
-      <main className="mx-auto max-w-6xl px-5 pt-36 pb-24">
-        <h1 className="max-w-3xl text-5xl font-semibold tracking-tight sm:text-6xl">Start from a working app</h1>
-        <p className="mt-5 max-w-2xl text-lg text-white/60">
-          Every template is a complete project with its own README that maps each feature to the file that implements it. Pick one, run the command and open{" "}
-          <code className="font-mono text-white/80">localhost:3000</code>.
-        </p>
-        <nav className="mt-8 flex flex-wrap gap-2" aria-label="Templates">
+      <main>
+        <PageHero
+          title="Start from a working app"
+          lead="Every template is a complete project with a README that maps each feature to its files. Open one to click through its pages right here, with the server calls it would make listed underneath."
+        />
+        <div className="mx-auto grid max-w-6xl gap-4 px-5 sm:grid-cols-2 lg:grid-cols-3">
           {TEMPLATES.map((t) => (
-            <a key={t.name} href={`#${t.name}`} className="rounded-full border border-white/15 bg-white/5 px-4 py-1.5 font-mono text-sm text-white/75 hover:border-white/35 hover:text-white">
-              {t.name}
-            </a>
-          ))}
-        </nav>
-        <div className="mt-14 space-y-8">
-          {TEMPLATES.map((t) => (
-            <section key={t.name} id={t.name} className="scroll-mt-28">
-              <TemplateCard t={t} />
-            </section>
+            <Link key={t.name} href={`/templates/${t.name}`} className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[.03] transition hover:border-white/30">
+              <div className="relative overflow-hidden border-b border-white/10">
+                <img src={t.shots[0].src} alt="" loading="lazy" className="aspect-[16/10] w-full object-cover object-top transition duration-500 group-hover:scale-[1.03]" />
+                <span className="absolute right-3 bottom-3 rounded-full bg-black/70 px-3 py-1 text-xs text-white opacity-0 backdrop-blur transition group-hover:opacity-100">Open live demo</span>
+              </div>
+              <div className="flex flex-1 flex-col p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-lg font-medium">{t.title}</span>
+                  <code className="font-mono text-xs text-volt">{t.name}</code>
+                </div>
+                <p className="mt-2 line-clamp-3 text-sm text-white/55">{t.summary}</p>
+                <p className="mt-auto pt-4 text-xs text-white/40">Needs {t.needs}</p>
+              </div>
+            </Link>
           ))}
         </div>
-        <p className="mt-14 max-w-2xl text-white/55">
-          <code className="font-mono text-white/75">volt new my-app --template &lt;name&gt;</code> scaffolds the same projects from the Rust CLI. See{" "}
-          <Link href="/docs/getting-started" className="text-volt-soft underline underline-offset-4">Getting started</Link> for the requirements.
-        </p>
+
+        <Section title="Which one to pick" lead="Templates build on each other: blog, auth and dashboard on default; saas and store on fullstack.">
+          <div className="overflow-x-auto rounded-2xl border border-white/10">
+            <table className="w-full min-w-[720px] text-sm">
+              <thead className="bg-white/[.04]">
+                <tr>
+                  <th className="px-4 py-3 text-left font-medium" />
+                  {TEMPLATES.map((t) => <th key={t.name} className="px-3 py-3 font-mono text-xs font-normal text-white/70"><Link href={`/templates/${t.name}`} className="hover:text-white">{t.name}</Link></th>)}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[.07]">
+                {MATRIX.map(([label, has]) => (
+                  <tr key={label}>
+                    <td className="px-4 py-3 text-white/75">{label}</td>
+                    {TEMPLATES.map((t) => <td key={t.name} className="px-3 py-3 text-center">{has.includes(t.name) ? <span className="text-volt" aria-label="yes">●</span> : <span className="text-white/15" aria-label="no">·</span>}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-6 text-white/55">
+            <code className="font-mono text-white/75">volt new my-app --template &lt;name&gt;</code> scaffolds the same projects from the Rust CLI. See{" "}
+            <Link href="/docs/getting-started" className="text-volt-soft underline underline-offset-4">Getting started</Link>.
+          </p>
+        </Section>
       </main>
+      <SiteFooter />
     </>
   );
 }

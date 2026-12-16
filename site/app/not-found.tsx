@@ -1,6 +1,6 @@
 import Link from "volt-rs/link";
 
-import { SiteHeader } from "@/components/site-header";
+import { SiteHeader } from "@/components/site/header";
 
 export const metadata = { title: "Not found", robots: { index: false } };
 

@@ -3,10 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "docs": "node scripts/docs.mjs",
-    "dev": "node scripts/docs.mjs && volt dev",
-    "build": "node scripts/docs.mjs && volt export",
-    "typecheck": "node scripts/docs.mjs && tsc --noEmit"
+    "docs": "node scripts/content.mjs",
+    "dev": "node scripts/content.mjs && volt dev",
+    "build": "node scripts/content.mjs && volt export",
+    "typecheck": "node scripts/content.mjs && tsc --noEmit"
   },
   "dependencies": {
     "@hugeicons/core-free-icons": "^4.5.0",
@@ -16,7 +16,6 @@
     "motion": "^15.0.3",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "recharts": "^3.11.3",
     "tailwind-merge": "^3.3.0",
     "volt-rs": "^0.0.6"
   },
