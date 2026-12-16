@@ -12,6 +12,7 @@ import Link from "volt-rs/link";
 import { CopyCommand, RUST, TSX, highlight } from "@/components/shared";
 import { SiteHeader } from "@/components/site-header";
 import { DOCS, IMPORTS, M, TRACE } from "@/lib/data";
+import { TEMPLATES } from "@/lib/templates";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 
@@ -138,6 +139,25 @@ export default function Home() {
           ))}
         </div>
         <p className="mt-6 max-w-2xl text-white/55">The TypeScript client is generated from the Rust types. Change a struct and the compiler names the page that broke.</p>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-5 pb-28">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div className="max-w-2xl">
+            <h2 className="text-4xl font-semibold tracking-tight sm:text-5xl">Start from a template</h2>
+            <p className="mt-4 text-white/60">Five complete apps, from a todo list to a blog with share images and an admin dashboard.</p>
+          </div>
+          <Link href="/templates" className="rounded-full border border-white/15 bg-white/5 px-5 py-2.5 text-sm hover:bg-white/10">See all templates</Link>
+        </div>
+        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {TEMPLATES.map((t) => (
+            <Link key={t.name} href={`/templates#${t.name}`} className="group overflow-hidden rounded-2xl border border-white/10 bg-white/[.03] transition hover:border-white/30">
+              <img src={t.shots[0].src} alt="" loading="lazy" className="aspect-[16/10] w-full bg-white object-cover object-top opacity-90 transition group-hover:opacity-100" />
+              <span className="block px-4 pt-3 font-medium">{t.title}</span>
+              <span className="block px-4 pb-4 font-mono text-xs text-white/45">--template {t.name}</span>
+            </Link>
+          ))}
+        </div>
       </section>
 
       <section id="docs" className="mx-auto max-w-6xl px-5 pb-28">

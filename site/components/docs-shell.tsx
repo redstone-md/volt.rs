@@ -37,7 +37,7 @@ function Nav({ sections, current }: { sections: Section[]; current?: string }) {
 export function DocsShell({ sections, current, toc, children }: { sections: Section[]; current?: string; toc?: TocEntry[]; children: ReactNode }) {
   return (
     <>
-      <SiteHeader docs />
+      <SiteHeader current="docs" />
       <div className="mx-auto grid max-w-[1200px] gap-10 px-5 pt-28 pb-24 lg:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[200px_minmax(0,1fr)_200px]">
         <aside className="hidden lg:block">
           <div className="sticky top-28 max-h-[calc(100vh-8rem)] overflow-y-auto pb-8">
