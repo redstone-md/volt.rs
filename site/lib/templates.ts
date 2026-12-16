@@ -11,6 +11,9 @@ import fullstackSignIn from "@/content/templates/fullstack-sign-in.webp";
 import saasShot from "@/content/templates/saas.webp";
 import saasBilling from "@/content/templates/saas-billing.webp";
 import saasTeam from "@/content/templates/saas-team.webp";
+import storeShot from "@/content/templates/store.webp";
+import storeAdmin from "@/content/templates/store-admin.webp";
+import storeProduct from "@/content/templates/store-product.webp";
 import webShot from "@/content/templates/web.webp";
 
 export type Shot = { src: string; width: number; height: number; alt: string };
@@ -104,6 +107,19 @@ export const TEMPLATES: Template[] = [
     ],
     features: ["Teams, roles and invitations", "Stripe Checkout, portal and signed webhooks", "Seat limits per plan", "React Bits and Magic UI landing"],
     needs: "Rust 1.88, Stripe keys for payments",
+    extends: "fullstack",
+  },
+  {
+    name: "store",
+    title: "Online store",
+    summary: "A full shop on the full-stack starter: catalog with categories and filters, cart, checkout with payments, several warehouses with stock reserved at checkout, an admin panel, and a JSON and 1C exchange for filling the database.",
+    shots: [
+      shot(storeShot, "Catalog with category tree and filters"),
+      shot(storeProduct, "Product page with variants and stock per warehouse"),
+      shot(storeAdmin, "Admin order page with the stock split across two warehouses"),
+    ],
+    features: ["Stripe, YooKassa or cash on delivery", "Stock per warehouse, reserved by priority", "JSON import API and CommerceML for 1C", "--db sqlite|postgres|mysql|mongodb, --cache memory|redis"],
+    needs: "Rust 1.88, VOLT_SECRET in production",
     extends: "fullstack",
   },
 ];

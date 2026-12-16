@@ -86,7 +86,7 @@ async function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) {
     console.log(
-      "Usage: npm create volt-rs@latest [dir] [--template default|web|blog|auth|dashboard|fullstack|saas]\n" +
+      "Usage: npm create volt-rs@latest [dir] [--template default|web|blog|auth|dashboard|fullstack|saas|store]\n" +
         "         [--db sqlite|postgres|mysql|mongodb] [--cache memory|redis] [--no-install]",
     );
     return;
@@ -106,7 +106,7 @@ async function main() {
   const template = options.template ?? (hasCargo() ? "default" : "web");
   const loaded = load(template);
   if (!loaded) {
-    console.error(`  unknown template "${template}" (use default, web, blog, auth, dashboard, fullstack or saas)`);
+    console.error(`  unknown template "${template}" (use default, web, blog, auth, dashboard, fullstack, saas or store)`);
     process.exit(1);
   }
   let choices;

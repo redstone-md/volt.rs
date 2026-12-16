@@ -1,0 +1,6 @@
+{
+  "extends": "fullstack",
+  "title": "Online store",
+  "description": "A full store on the full-stack starter: catalog with categories and filters, cart, checkout with Stripe, YooKassa or cash on delivery, orders, several warehouses with stock reservation, an admin panel, and a JSON and CommerceML (1C) exchange for filling the database.",
+  "tags": ["store", "e-commerce", "payments", "inventory", "admin", "1c"]
+}

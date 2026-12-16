@@ -72,7 +72,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        template: [blog, auth, dashboard, fullstack, saas]
+        template: [blog, auth, dashboard, fullstack, saas, store]
         # `default` keeps each template's own defaults; the include below overrides it, so it adds a job.
         db: [default]
         include:

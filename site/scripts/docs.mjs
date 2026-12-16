@@ -17,7 +17,7 @@ const repo = "https://github.com/redstone-md/volt.rs";
 /** Sidebar order. Every file in docs/ has to be listed here. */
 export const SECTIONS = [
   ["Start", ["getting-started", "migrating-from-nextjs", "cli"]],
-  ["Guides", ["routing", "data", "server-components", "pages-router", "metadata-seo", "styling", "i18n"]],
+  ["Guides", ["routing", "data", "server-components", "pages-router", "metadata-seo", "styling", "i18n", "store"]],
   ["Ship", ["static-generation", "deployment", "configuration"]],
   ["Internals", ["architecture", "benchmarks"]],
 ];
