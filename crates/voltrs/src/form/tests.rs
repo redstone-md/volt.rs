@@ -28,6 +28,20 @@ fn reports_missing_fields() {
     assert!(error.to_string().contains("title"));
 }
 
+#[derive(Deserialize, Debug, Default, PartialEq)]
+#[serde(default)]
+struct Filter {
+    q: String,
+    page: u32,
+    archived: bool,
+}
+
+#[test]
+fn absent_fields_take_serde_defaults() {
+    let filter = super::from_bytes::<Filter>(b"page=2").unwrap();
+    assert_eq!(filter, Filter { q: String::new(), page: 2, archived: false });
+}
+
 #[derive(Deserialize, Debug)]
 struct Upload {
     title: String,

@@ -17,6 +17,12 @@ use self::de::Form;
 pub struct FormError(String);
 
 impl FormError {
+    /// The field named by a "missing field" error.
+    fn missing_field(&self) -> Option<String> {
+        let rest = self.0.strip_prefix("missing field `")?;
+        rest.strip_suffix('`').map(str::to_owned)
+    }
+
     pub(crate) fn new(message: impl Into<String>) -> Self {
         Self(message.into())
     }
@@ -201,7 +207,19 @@ impl FormData {
 
     /// Deserializes the fields into `T` with the lenient form rules.
     pub fn decode<T: DeserializeOwned>(&self) -> Result<T, FormError> {
-        T::deserialize(Form(self.fields.clone()))
+        let mut left_out = Vec::new();
+        loop {
+            let error = match T::deserialize(Form { fields: self.fields.clone(), left_out: left_out.clone() }) {
+                Ok(value) => return Ok(value),
+                Err(error) => error,
+            };
+            // A field the form lacks could not decode from an empty value (a `String` or a number). Leave it
+            // out of the map instead, so `#[serde(default)]` applies; without a default serde reports it missing.
+            match error.missing_field() {
+                Some(name) if !left_out.contains(&name) && self.values(&name).next().is_none() => left_out.push(name),
+                _ => return Err(error),
+            }
+        }
     }
 }
 
