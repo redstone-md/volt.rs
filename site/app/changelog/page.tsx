@@ -5,8 +5,9 @@ import { SiteFooter } from "@/components/site/footer";
 import { SiteHeader } from "@/components/site/header";
 import { PageHero } from "@/components/site/page-hero";
 import { REPO } from "@/lib/nav";
+import { ogImage } from "@/lib/og-meta";
 
-export const metadata: Metadata = { title: "Changelog", description: "Every volt.rs release and what changed in it, generated from CHANGELOG.md." };
+export const metadata: Metadata = { title: "Changelog", description: "Every volt.rs release and what changed in it, generated from CHANGELOG.md.", ...ogImage("changelog", "volt.rs changelog") };
 
 export default function Changelog() {
   return (

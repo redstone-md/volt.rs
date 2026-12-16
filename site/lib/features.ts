@@ -6,7 +6,7 @@ export const FEATURES: Feature[] = [
     slug: "rust-backend",
     title: "Rust loaders and actions",
     short: "Write the server in Rust; the TypeScript client is generated from your types.",
-    lead: "Pages stay React. Data comes from a #[loader] for the route, mutations go through an #[action], and both are typed end to end: change a struct and the compiler names the page that broke.",
+    lead: "Pages stay React. Data comes from a `#[loader]` for the route, mutations go through an `#[action]`, and both are typed end to end: change a struct and the compiler names the page that broke.",
     points: ["Loaders run before rendering and pass `data` to the page.", "Actions are called from forms or code through `@volt/api`, with field errors for `useActionState`.", "Guards run checks such as `signed_in` before a loader, action or API route.", "Serde attributes and enums carry over to the generated TypeScript."],
     docs: [["Data: loaders, actions, API routes", "/docs/data"], ["Routing", "/docs/routing"]],
   },
@@ -43,3 +43,12 @@ export const FEATURES: Feature[] = [
     docs: [["Deployment", "/docs/deployment"], ["CLI", "/docs/cli"]],
   },
 ];
+
+/** A few lines that show each feature, on the features page and its share card. */
+export const SNIPPETS: Record<string, string[]> = {
+  "rust-backend": ["#[loader(\"/\")]", "async fn home(ctx: Ctx) -> Result<Vec<Todo>>", "", "// app/page.tsx", "export default function Home({ data }: PageProps<\"/\">)"],
+  nextjs: ["import Link from \"next/link\";", "import { useRouter } from \"next/navigation\";", "import Image from \"next/image\";", "export const metadata = { title: \"Shop\" };"],
+  rendering: ["export const revalidate = 60;", "", "/blog is static: 0.2 ms from memory", "/pricing is ISR: stale copy, fresh one rendering", "/dashboard streams: first byte in 4 ms"],
+  seo: ["// app/blog/[slug]/opengraph-image.tsx", "return new ImageResponse(<Card post={post} />);", "", "drawn in Rust in about 10 ms"],
+  deploy: ["$ volt build", "target/release/my-app     12 MB", ".volt/                    3.5 MB", "$ scp -r my-app .volt server:/srv/app"],
+};

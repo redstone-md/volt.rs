@@ -20,7 +20,7 @@ export function Checkout({ cart, place }: { cart: Line[]; place: (o: Pick<Order,
   );
   return (
     <div className="p-5 @3xl:p-8">
-      <h1 className="text-3xl font-semibold tracking-tight">Checkout</h1>
+      <h2 className="text-3xl font-semibold tracking-tight">Checkout</h2>
       <form className="mt-6 grid gap-6 @4xl:grid-cols-[1fr_280px]" onSubmit={(e) => { e.preventDefault(); setError(place({ email, shipping, payment }) ?? ""); }}>
         <div className="space-y-5">
           <div><Label htmlFor="st-email">Email</Label><Input tone="dark" id="st-email" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
@@ -52,7 +52,7 @@ export function OrderView({ order, pay }: { order: Order; pay: () => void }) {
   return (
     <div className="p-5 @3xl:p-8">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-3xl font-semibold tracking-tight">Order {order.number}</h1>
+        <h2 className="text-3xl font-semibold tracking-tight">Order {order.number}</h2>
         <Badge color={order.status === "awaiting payment" ? "amber" : "green"}>{order.status}</Badge>
       </div>
       <Card tone="dark" className="mt-6 divide-y divide-white/10">
@@ -81,7 +81,7 @@ export function OrderView({ order, pay }: { order: Order; pay: () => void }) {
 export function Inventory({ stock, orders }: { stock: Stock; orders: Order[] }) {
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Inventory</h1>
+      <h2 className="text-2xl font-semibold tracking-tight">Inventory</h2>
       <p className="mt-1 text-sm text-zinc-400">Stock per warehouse. Placing an order reserves units here, highest priority warehouse first.</p>
       <Card tone="dark" className="mt-5 overflow-x-auto">
         <table className="w-full text-sm">

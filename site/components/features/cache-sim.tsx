@@ -44,8 +44,8 @@ export function CacheSim() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-1 rounded-full border border-white/10 p-1" role="tablist" aria-label="Rendering mode">
-        {MODES.map((m) => <button key={m.id} type="button" role="tab" aria-selected={mode === m.id} onClick={() => pick(m.id)} className={`rounded-full px-4 py-1.5 text-sm ${mode === m.id ? "bg-white text-black" : "text-white/60 hover:text-white"}`}>{m.label}</button>)}
+      <div className="flex max-w-full gap-1 overflow-x-auto rounded-full border border-white/10 p-1 [scrollbar-width:none]" role="tablist" aria-label="Rendering mode">
+        {MODES.map((m) => <button key={m.id} type="button" role="tab" aria-selected={mode === m.id} onClick={() => pick(m.id)} className={`shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm ${mode === m.id ? "bg-white text-black" : "text-white/60 hover:text-white"}`}>{m.label}</button>)}
       </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_1.3fr]">
         <div className="space-y-4">
@@ -55,18 +55,18 @@ export function CacheSim() {
             <div className="rounded-2xl border border-white/10 p-3"><p className="text-white/50">Data</p><p className="mt-1 text-xl font-semibold">v{data}</p></div>
             <div className="rounded-2xl border border-white/10 p-3"><p className="text-white/50">In memory</p><p className="mt-1 text-xl font-semibold">{cache ? `v${cache.version}` : "none"}</p>{age != null && mode === "isr" && <p className="text-xs text-white/45">{age} s old</p>}</div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={request} className="rounded-full bg-volt px-5 py-2 text-sm font-medium text-black">Send a request</button>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={request} className="rounded-full bg-volt px-4 py-2 text-sm font-medium whitespace-nowrap text-black">Send a request</button>
             <button type="button" onClick={() => setNow(now + 5)} className={btn}>Wait 5 s</button>
             <button type="button" onClick={() => setData(data + 1)} className={btn}>Change the data</button>
             <button type="button" disabled={!cache} onClick={() => { setCache(null); setHits([{ at: now, kind: "render", ms: 0, version: data, note: "ctx.revalidate_path(\"/\") purged the cached page" }, ...hits]); }} className={btn}>revalidate_path</button>
           </div>
         </div>
         <Panel title="responses" right={<span>{hits.length ? "newest first" : ""}</span>}>
-          <ol className="min-h-72 divide-y divide-white/[.06] font-mono text-xs">
+          <ol className="min-h-48 divide-y divide-white/[.06] font-mono text-xs">
             {hits.length === 0 && <li className="p-4 text-white/40">Send a request. Then wait, change the data, and send again.</li>}
             {hits.map((h, i) => (
-              <li key={hits.length - i} className={`grid grid-cols-[3rem_7.5rem_1fr] gap-3 p-3 ${i === 0 ? "animate-[fadein_.4s_ease]" : ""}`}>
+              <li key={hits.length - i} className={`grid grid-cols-[3rem_9rem_1fr] gap-3 p-3 ${i === 0 ? "animate-[fadein_.4s_ease]" : ""}`}>
                 <span className="text-white/40">{h.at} s</span>
                 <span className={KIND[h.kind][1]}>{h.ms ? `${h.ms} ms ` : ""}{KIND[h.kind][0]}</span>
                 <span className="text-white/60">v{h.version} · {h.note}</span>

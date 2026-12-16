@@ -26,7 +26,7 @@ export function AccountRoutes({ brand, full, a, set }: { brand: string; full: st
     return (
       <div className="grid min-h-[640px] place-items-center p-6">
         <Card tone="dark" className="max-w-sm p-6 text-center">
-          <h1 className="text-xl font-semibold">Email confirmed</h1>
+          <h2 className="text-xl font-semibold">Email confirmed</h2>
           <p className="mt-2 text-sm text-zinc-400">The link is spent; opening it again shows an error instead.</p>
           <DLink to="/dashboard" className="mt-5 inline-block rounded-md bg-violet-500 px-4 py-2 text-sm font-medium text-white">Back to the dashboard</DLink>
         </Card>
@@ -52,7 +52,7 @@ function Landing({ a }: { a: Accounts }) {
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(60%_60%_at_50%_0%,rgba(139,92,246,.45),transparent)]" />
         <div className="relative">
           <span className="rounded-full border border-white/15 px-3 py-1 text-xs text-zinc-300">Rust server · React pages · ~20 MB of memory</span>
-          <h1 className="mx-auto mt-6 max-w-xl text-4xl font-semibold tracking-tight @3xl:text-6xl">Ship accounts on day one</h1>
+          <h2 className="mx-auto mt-6 max-w-xl text-4xl font-semibold tracking-tight @3xl:text-6xl">Ship accounts on day one</h2>
           <p className="mx-auto mt-4 max-w-md text-zinc-400">Sign-up, OAuth, email links, sessions and an admin area, on the database you already run.</p>
           <div className="mt-8 flex justify-center gap-3">
             <button type="button" className="rounded-md bg-violet-500 px-4 py-2 text-sm font-medium" onClick={() => go("/sign-up")}>Create an account</button>
@@ -92,7 +92,7 @@ function Routes({ full, a, set, signOut }: { full: string; a: Accounts; set: (a:
   const page = path === "/settings" ? <Settings a={a} set={set} /> : path.startsWith("/admin") ? <AdminUsers a={a} set={set} /> : path === "/dashboard" ? <Dashboard a={a} set={set} /> : null;
   if (!page) return <Landing a={a} />;
   if (path.startsWith("/admin") && current(a)?.role !== "admin") {
-    return <AppShell brand="Acme" a={a} nav={NAV} onSignOut={() => signOut(go, log)}><h1 className="text-2xl font-semibold">403</h1><p className="mt-2 text-zinc-400">Only admins can open this page.</p></AppShell>;
+    return <AppShell brand="Acme" a={a} nav={NAV} onSignOut={() => signOut(go, log)}><h2 className="text-2xl font-semibold">403</h2><p className="mt-2 text-zinc-400">Only admins can open this page.</p></AppShell>;
   }
   return <AppShell brand="Acme" a={a} nav={NAV} onSignOut={() => signOut(go, log)}>{page}</AppShell>;
 }

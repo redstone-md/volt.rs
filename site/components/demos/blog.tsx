@@ -80,7 +80,7 @@ ${POSTS.map((p) => `    <item>
     return (
       <Shell>
         <DLink to="/" className="text-sm text-zinc-500 hover:text-zinc-900">← All posts</DLink>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight">{post.title}</h1>
+        <h2 className="mt-2 text-3xl font-bold tracking-tight">{post.title}</h2>
         <p className="mt-1 text-sm text-zinc-500">{post.date} · {post.tags.join(", ")}</p>
         <div className="mt-6 space-y-4 leading-7">{post.body.map((b) => <p key={b}>{b}</p>)}</div>
         <div className="mt-8 flex items-center gap-4 border-t border-zinc-200 pt-6">
@@ -93,14 +93,14 @@ ${POSTS.map((p) => `    <item>
   if (path === "/about") {
     return (
       <Shell>
-        <h1 className="text-3xl font-bold tracking-tight">About</h1>
+        <h2 className="text-3xl font-bold tracking-tight">About</h2>
         <p className="mt-2 text-zinc-500">Posts are typed data in content/posts.ts. Change one and volt build prerenders it again, with a new share image.</p>
       </Shell>
     );
   }
   return (
     <Shell>
-      <h1 className="text-3xl font-bold tracking-tight">Notes from a Rust-powered React app</h1>
+      <h2 className="text-3xl font-bold tracking-tight">Notes from a Rust-powered React app</h2>
       <p className="mt-2 text-zinc-500">Every page here is prerendered HTML. Open a post and press the heart: that part is Rust.</p>
       <ul className="mt-10 space-y-8">
         {POSTS.map((p) => (

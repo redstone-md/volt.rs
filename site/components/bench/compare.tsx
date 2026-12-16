@@ -12,11 +12,11 @@ export function Compare() {
   const [group, setGroup] = useState<Group>("throughput");
   const r = RELEASES.find((x) => x.version === release)!;
   const rows = METRICS.filter((m) => m.group === group && r.values[m.id]);
-  const pill = (on: boolean) => `rounded-full px-4 py-1.5 text-sm transition ${on ? "bg-white text-black" : "text-white/60 hover:text-white"}`;
+  const pill = (on: boolean) => `shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm transition ${on ? "bg-white text-black" : "text-white/60 hover:text-white"}`;
   return (
     <div className="rounded-3xl border border-white/10 bg-white/[.03] p-5 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap gap-1 rounded-full border border-white/10 p-1" role="tablist" aria-label="Metric group">
+        <div className="flex max-w-full gap-1 overflow-x-auto rounded-full border border-white/10 p-1 [scrollbar-width:none]" role="tablist" aria-label="Metric group">
           {GROUPS.map((g) => <button key={g.id} type="button" role="tab" aria-selected={group === g.id} className={pill(group === g.id)} onClick={() => setGroup(g.id)}>{g.label}</button>)}
         </div>
         <label className="flex items-center gap-2 text-sm text-white/60">
@@ -29,7 +29,7 @@ export function Compare() {
       <p className="mt-5 text-sm text-white/45">
         volt.rs {r.version}{r.next ? ` against Next.js ${r.next} on Node.js` : ", no Next.js run for this release"}. {r.note}
       </p>
-      <div className="mt-8 space-y-7">
+      <div className="mt-8 min-h-[25rem] space-y-7">
         {rows.length === 0 && <p className="text-white/50">This release has no numbers in this group.</p>}
         {rows.map((m) => {
           const [v, n] = r.values[m.id];
@@ -44,7 +44,7 @@ export function Compare() {
               <div className="mt-2.5 space-y-1.5">
                 {([["volt.rs", v, "bg-volt"], ["Next.js", n, "bg-white/30"]] as const).map(([name, val, color]) =>
                   val == null ? null : (
-                    <div key={name} className="grid grid-cols-[4.5rem_1fr_6.5rem] items-center gap-3 text-sm">
+                    <div key={name} className="grid grid-cols-[3.75rem_1fr_5.5rem] items-center gap-2 text-sm sm:grid-cols-[4.5rem_1fr_6.5rem] sm:gap-3">
                       <span className="text-white/50">{name}</span>
                       <span className="h-2.5 rounded-full bg-white/5">
                         <span className={`block h-full rounded-full ${color} transition-[width] duration-700 ease-out`} style={{ width: `${Math.max(1, (val / max) * 100)}%` }} />

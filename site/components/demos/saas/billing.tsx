@@ -63,14 +63,14 @@ export function StripePage({ kind, plan, yearly, onPaid }: { kind: "checkout" | 
         <p className="text-sm text-zinc-500">Stripe {kind === "checkout" ? "Checkout" : "customer portal"} · test mode</p>
         {kind === "checkout" && plan ? (
           <>
-            <h1 className="mt-2 text-xl font-semibold">Acme · {plan.name}</h1>
+            <h2 className="mt-2 text-xl font-semibold">Acme · {plan.name}</h2>
             <p className="mt-1 text-3xl font-semibold">${price(plan, yearly)}<span className="text-base font-normal text-zinc-500"> / {yearly ? "year" : "month"}</span></p>
             <div className="mt-5 rounded-md border border-zinc-200 px-3 py-2 font-mono text-sm text-zinc-500">4242 4242 4242 4242 · 12/34 · 123</div>
             <button type="button" onClick={onPaid} className="mt-4 h-10 w-full rounded-md bg-indigo-600 text-sm font-medium text-white hover:bg-indigo-500">{plan.monthly ? "Subscribe" : "Confirm"}</button>
           </>
         ) : (
           <>
-            <h1 className="mt-2 text-xl font-semibold">Acme Inc</h1>
+            <h2 className="mt-2 text-xl font-semibold">Acme Inc</h2>
             <p className="mt-2 text-sm text-zinc-500">Invoices, payment method and cancellation live here, hosted by Stripe.</p>
             <button type="button" onClick={onPaid} className="mt-5 h-10 w-full rounded-md border border-zinc-200 text-sm font-medium">Return to Acme</button>
           </>

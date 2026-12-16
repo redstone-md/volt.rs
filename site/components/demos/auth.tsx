@@ -86,7 +86,7 @@ function Page({ full, s, set }: { full: string; s: State; set: (s: State) => voi
     return (
       <Shell s={s}>
         <p className="font-mono text-sm text-zinc-500">403</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight">Admins only</h1>
+        <h2 className="mt-2 text-3xl font-bold tracking-tight">Admins only</h2>
         <p className="mt-2 text-zinc-500">The admin guard refused the loader, so volt rendered app/forbidden.tsx with status 403.</p>
       </Shell>
     );
@@ -94,7 +94,7 @@ function Page({ full, s, set }: { full: string; s: State; set: (s: State) => voi
   if (path === "/admin" && s.me) {
     return (
       <Shell s={s}>
-        <h1 className="text-3xl font-bold tracking-tight">Admin</h1>
+        <h2 className="text-3xl font-bold tracking-tight">Admin</h2>
         <p className="mt-2 text-zinc-500">Every account, as the admin loader returns it.</p>
         <Card className="mt-6 divide-y divide-zinc-200">
           {s.users.map((u) => (
@@ -110,7 +110,7 @@ function Page({ full, s, set }: { full: string; s: State; set: (s: State) => voi
   if (path === "/dashboard" && s.me) {
     return (
       <Shell s={s}>
-        <h1 className="text-3xl font-bold tracking-tight">Hello, {s.me.name || s.me.email}</h1>
+        <h2 className="text-3xl font-bold tracking-tight">Hello, {s.me.name || s.me.email}</h2>
         <p className="mt-2 text-zinc-500">This page's loader runs behind the signed_in guard.</p>
         <Card className="mt-6 p-5">
           <p className="font-semibold">Your sessions</p>
@@ -136,7 +136,7 @@ function Page({ full, s, set }: { full: string; s: State; set: (s: State) => voi
   }
   return (
     <Shell s={s}>
-      <h1 className="text-3xl font-bold tracking-tight">Accounts on a Rust server</h1>
+      <h2 className="text-3xl font-bold tracking-tight">Accounts on a Rust server</h2>
       <p className="mt-2 text-zinc-500">Create an account, then sign out and create a second one: the second account gets a 403 on the admin page.</p>
       <div className="mt-6 flex gap-3">
         <Button onClick={() => go(s.me ? "/dashboard" : "/sign-up")}>{s.me ? "Open the dashboard" : "Create an account"}</Button>

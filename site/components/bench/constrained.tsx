@@ -12,10 +12,10 @@ export function Constrained() {
     <div className="grid gap-6 rounded-3xl border border-white/10 bg-white/[.03] p-5 sm:p-8 lg:grid-cols-[1fr_1.2fr]">
       <div>
         <p className="text-sm text-white/50">Memory limit</p>
-        <div className="mt-3 flex gap-2" role="radiogroup" aria-label="Memory limit">
+        <div className="mt-3 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Memory limit">
           {CONSTRAINED.map((x, n) => (
-            <button key={x.memory} type="button" role="radio" aria-checked={n === i} onClick={() => setI(n)} className={`rounded-xl border px-4 py-3 text-left transition ${n === i ? "border-volt bg-volt/10" : "border-white/10 hover:border-white/30"}`}>
-              <span className="block text-xl font-semibold tabular-nums">{x.memory} MB</span>
+            <button key={x.memory} type="button" role="radio" aria-checked={n === i} onClick={() => setI(n)} className={`whitespace-nowrap rounded-xl border px-3 py-3 text-left transition sm:px-4 ${n === i ? "border-volt bg-volt/10" : "border-white/10 hover:border-white/30"}`}>
+              <span className="block text-lg font-semibold tabular-nums sm:text-xl">{x.memory} MB</span>
               <span className="block text-xs text-white/50">{x.cpu}</span>
             </button>
           ))}

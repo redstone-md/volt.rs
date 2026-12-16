@@ -41,7 +41,7 @@ export function SignIn({ brand, a, set, next }: Props) {
   };
   return (
     <Frame brand={brand}>
-      <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
+      <h2 className="text-2xl font-semibold tracking-tight">Welcome back</h2>
       <p className="mt-1 text-sm text-zinc-400">The demo account is filled in. Sign in, or try a provider.</p>
       <div className="mt-6 grid grid-cols-3 gap-2">
         {PROVIDERS.map((p) => (
@@ -81,7 +81,7 @@ export function SignUp({ brand, a, set, next }: Props) {
   };
   return (
     <Frame brand={brand}>
-      <h1 className="text-2xl font-semibold tracking-tight">Create an account</h1>
+      <h2 className="text-2xl font-semibold tracking-tight">Create an account</h2>
       <p className="mt-1 text-sm text-zinc-400">A confirmation email goes out right away; in the demo it lands in the inbox on the dashboard.</p>
       <form className="mt-6 space-y-4" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         {(["name", "email", "password"] as const).map((k) => (
@@ -103,7 +103,7 @@ export function OAuthConsent({ brand, a, set, next, provider }: Props & { provid
     <div className="grid min-h-[640px] place-items-center bg-zinc-100 p-6 text-zinc-900">
       <Card className="w-full max-w-sm p-6 text-center">
         <p className="text-sm text-zinc-500">{label}</p>
-        <h1 className="mt-2 text-xl font-semibold">Authorize {brand}</h1>
+        <h2 className="mt-2 text-xl font-semibold">Authorize {brand}</h2>
         <p className="mt-2 text-sm text-zinc-500">{brand} wants your name and email address. This page stands in for {label}&apos;s own.</p>
         <div className="mt-6 grid gap-2">
           <Button onClick={() => {

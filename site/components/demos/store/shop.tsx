@@ -22,7 +22,7 @@ export function Catalog({ full }: { full: string }) {
   return (
     <div className="p-5 @3xl:p-8">
       <p className="text-sm text-zinc-500"><DLink to="/catalog" className="hover:text-white">Catalog</DLink>{cat && <> / {cat.name}</>}</p>
-      <div className="mt-1 flex items-baseline justify-between"><h1 className="text-3xl font-semibold tracking-tight">{cat?.name ?? "All products"}</h1><span className="text-sm text-zinc-500">{list.length} products</span></div>
+      <div className="mt-1 flex items-baseline justify-between"><h2 className="text-3xl font-semibold tracking-tight">{cat?.name ?? "All products"}</h2><span className="text-sm text-zinc-500">{list.length} products</span></div>
       <div className="mt-6 grid gap-6 @3xl:grid-cols-[180px_1fr]">
         <aside className="space-y-5 text-sm">
           <nav className="flex flex-wrap gap-1 @3xl:flex-col">
@@ -69,7 +69,7 @@ export function ProductPage({ p, stock, onAdd }: { p: Product; stock: Stock; onA
       <Picture p={p} className="aspect-square" />
       <div>
         <p className="text-sm text-zinc-500 uppercase">{p.brand}</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight">{p.title}</h1>
+        <h2 className="mt-1 text-3xl font-semibold tracking-tight">{p.title}</h2>
         <p className="mt-3 text-xl text-violet-300"><Price p={p} /></p>
         {p.variants.length > 1 && (
           <div className="mt-5 flex flex-wrap gap-2">
@@ -95,7 +95,7 @@ export function Cart({ cart, setCart }: { cart: Line[]; setCart: (c: Line[]) => 
   };
   return (
     <div className="p-5 @3xl:p-8">
-      <h1 className="text-3xl font-semibold tracking-tight">Cart</h1>
+      <h2 className="text-3xl font-semibold tracking-tight">Cart</h2>
       {lines.length === 0 ? (
         <p className="mt-4 text-zinc-400">Your cart is empty. <DLink to="/catalog" className="text-white underline">Browse the catalog</DLink></p>
       ) : (

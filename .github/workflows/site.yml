@@ -25,6 +25,8 @@ jobs:
         working-directory: site
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # release dates in the changelog come from the tags
       - uses: actions/setup-node@v4
         with:
           node-version: 22

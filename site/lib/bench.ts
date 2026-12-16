@@ -37,14 +37,14 @@ export const RELEASES: Release[] = [
   },
   {
     version: "0.0.5",
-    date: "memory work",
+    date: "14 Dec 2026",
     next: null,
     note: "Measured after the SSR leak fix, the elastic worker pool and bytecode loading, without a Next.js run.",
     values: { dyn: [1725, null], stat: [36658, null], p50: [37, null], p99: [44, null], idle: [16, null], load: [39, null], peak: [51, null], cool: [29, null], start: [70, null] },
   },
   {
     version: "0.0.1",
-    date: "first release",
+    date: "27 Nov 2026",
     next: "16.4.6",
     values: { dyn: [1977, 329], stat: [36352, 1711], p50: [32, 186], p99: [42, 450], sp50: [1.7, 34], idle: [19, 85], load: [49, 268], start: [73, 375], build: [1.1, 5.9] },
   },

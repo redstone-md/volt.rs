@@ -65,7 +65,7 @@ export function DemoFrame({
   render,
   onNavigate,
   dark = false,
-  height = "h-[640px]",
+  height = "h-[min(640px,72svh)]",
 }: {
   app: string;
   start: string;
@@ -133,7 +133,7 @@ export function DemoFrame({
           </div>
           <span className="hidden font-mono text-[11px] text-white/35 sm:block">{app}</span>
         </div>
-        <div ref={scroller} className={`@container relative overflow-y-auto ${height} ${dark ? "bg-[#09090b] text-zinc-100" : "bg-white text-zinc-950"}`}>
+        <div ref={scroller} className={`@container relative overflow-y-auto ${height} ${dark ? "bg-[#09090b] text-zinc-100 [color-scheme:dark]" : "bg-white text-zinc-950 [color-scheme:light]"}`}>
           <div key={`${key}:${path}`} className="min-h-full">{render(path)}</div>
         </div>
         <ServerLog events={events} />
@@ -149,7 +149,7 @@ function ServerLog({ events }: { events: LoggedEvent[] }) {
         <span>What the Rust server would run</span>
         <span>{events.length ? `${events.length} event${events.length > 1 ? "s" : ""}` : "click around"}</span>
       </div>
-      <ol className="h-24 space-y-1 overflow-y-auto">
+      <ol className="max-h-24 min-h-12 space-y-1 overflow-y-auto">
         {events.length === 0 && <li className="text-white/30">Every navigation and form in the window above shows up here.</li>}
         {events.map((e, i) => (
           <li key={e.id} className={`flex gap-3 ${i === 0 ? "animate-[fadein_.4s_ease]" : ""}`}>

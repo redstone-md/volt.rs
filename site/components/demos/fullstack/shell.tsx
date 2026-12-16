@@ -8,17 +8,17 @@ import { type Accounts, current, initials } from "./state";
 export function SiteBar({ brand, a, links = [], right }: { brand: string; a: Accounts; links?: [string, string][]; right?: ReactNode }) {
   const me = current(a);
   return (
-    <header className="sticky top-0 z-10 flex h-14 items-center gap-6 border-b border-white/10 bg-[#09090b]/80 px-5 text-sm backdrop-blur">
+    <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b whitespace-nowrap @2xl:gap-6 border-white/10 bg-[#09090b]/80 px-5 text-sm backdrop-blur">
       <DLink to="/"><Mark name={brand} /></DLink>
       {links.map(([href, label]) => <DLink key={href} to={href} className="hidden text-zinc-400 hover:text-white @2xl:block">{label}</DLink>)}
-      <span className="ml-auto flex items-center gap-3">
+      <span className="ml-auto flex items-center gap-2 @md:gap-3">
         {right}
         {me ? (
           <DLink to="/dashboard" className="rounded-md bg-violet-500 px-3 py-1.5 font-medium text-white">Dashboard</DLink>
         ) : (
           <>
-            <DLink to="/sign-in" className="text-zinc-300 hover:text-white">Sign in</DLink>
-            <DLink to="/sign-up" className="rounded-md bg-violet-500 px-3 py-1.5 font-medium text-white">Get started</DLink>
+            <DLink to="/sign-in" className="hidden text-zinc-300 hover:text-white @md:block">Sign in</DLink>
+            <DLink to="/sign-up" className="rounded-md bg-violet-500 px-3 py-1.5 font-medium text-white"><span className="@md:hidden">Sign up</span><span className="hidden @md:inline">Get started</span></DLink>
           </>
         )}
       </span>
@@ -58,7 +58,7 @@ export function PageTitle({ title, sub, right }: { title: string; sub?: string; 
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
         {sub && <p className="mt-1 text-sm text-zinc-400">{sub}</p>}
       </div>
       {right}

@@ -2,3 +2,4 @@ node_modules/
 .volt/
 out/
 content/*.json
+app/og/

@@ -18,7 +18,8 @@ const TREE: { path: string; depth: number; size?: string; about: string }[] = [
 
 const TARGETS = {
   Docker: `FROM rust:1-bookworm AS build
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && apt-get install -y nodejs
+RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \\
+ && apt-get install -y nodejs
 WORKDIR /app
 COPY . .
 RUN npm ci && npx volt build

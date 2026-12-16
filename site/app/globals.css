@@ -1,8 +1,12 @@
 @import "tailwindcss";
 
-@theme {
+/* inline: the font variables are set on <html> in the App Router and on a wrapper <div> in the Pages Router. */
+@theme inline {
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+@theme {
   --color-volt: #ffd60a;
   --color-volt-soft: #ffe9a3;
   --color-ink: #07070a;
@@ -38,12 +42,17 @@ body { margin: 0; -webkit-font-smoothing: antialiased; }
 .prose li + li { margin-top: .4em; }
 .prose li::marker { color: rgb(255 255 255 / 0.3); }
 .prose blockquote { border-left: 2px solid var(--color-volt); padding-left: 1em; color: rgb(255 255 255 / 0.6); }
-.prose :not(pre) > code { font-family: var(--font-mono); font-size: .86em; color: #fff; background: rgb(255 255 255 / 0.07); border: 1px solid rgb(255 255 255 / 0.08); border-radius: 6px; padding: .1em .35em; }
-.prose .code pre { font-family: var(--font-mono); font-size: 13px; line-height: 1.7; padding: 1rem 1.2rem; border-radius: 14px; border: 1px solid rgb(255 255 255 / 0.1); background: #0e0e12 !important; overflow-x: auto; }
-.prose .table { overflow-x: auto; border: 1px solid rgb(255 255 255 / 0.1); border-radius: 14px; }
+.prose :not(pre) > code { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: .86em; color: #fff; background: rgb(255 255 255 / 0.07); border: 1px solid rgb(255 255 255 / 0.08); border-radius: 6px; padding: .1em .35em; }
+.prose .code pre { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 13px; line-height: 1.7; padding: 1rem 1.2rem; border-radius: 14px; border: 1px solid rgb(255 255 255 / 0.1); background: #0e0e12 !important; overflow-x: auto; }
+.prose .table { display: block; overflow-x: auto; border: 1px solid rgb(255 255 255 / 0.1); border-radius: 14px; }
 .prose table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .prose th { text-align: left; color: #fff; font-weight: 500; background: rgb(255 255 255 / 0.04); }
 .prose th, .prose td { padding: .6em .9em; border-bottom: 1px solid rgb(255 255 255 / 0.07); vertical-align: top; }
 .prose tr:last-child td { border-bottom: 0; }
 .prose hr { border-color: rgb(255 255 255 / 0.1); }
 @keyframes fadein { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+.docs-pre { position: relative; }
+.docs-copy { position: absolute; top: 0.6rem; right: 0.6rem; border: 1px solid rgb(255 255 255 / 0.15); border-radius: 999px; background: rgb(0 0 0 / 0.6); padding: 0.15rem 0.7rem; font-size: 12px; color: rgb(255 255 255 / 0.7); opacity: 0; transition: opacity 0.15s; }
+.docs-pre:hover .docs-copy, .docs-copy:focus-visible { opacity: 1; }
+@media (hover: none) { .docs-copy { opacity: 1; top: auto; bottom: 0.5rem; } .docs-pre { padding-bottom: 2.6rem !important; } }

@@ -35,27 +35,27 @@ export function MemoryPlayer() {
   const phase = PHASES.find(([a, b]) => t >= a && t < b) ?? PHASES[4];
   return (
     <div className="rounded-3xl border border-white/10 bg-white/[.03] p-5 sm:p-8">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={() => { if (t >= 80) setT(0); setPlaying(!playing); }}
-          className="rounded-full bg-volt px-5 py-2 text-sm font-medium text-black"
+          className="shrink-0 whitespace-nowrap rounded-full bg-volt px-4 py-2 text-sm font-medium text-black sm:px-5"
         >
           {playing ? "Pause" : t >= 80 ? "Replay the run" : "Play"}
         </button>
-        <input type="range" min={0} max={80} step={0.5} value={t} onChange={(e) => { setPlaying(false); setT(Number(e.target.value)); }} className="min-w-40 flex-1 accent-[#ffd60a]" aria-label="Second of the run" />
-        <span className="w-14 text-right font-mono text-sm text-white/60">{Math.floor(t)} s</span>
+        <input type="range" min={0} max={80} step={0.5} value={t} onChange={(e) => { setPlaying(false); setT(Number(e.target.value)); }} className="min-w-0 flex-1 accent-[#ffd60a]" aria-label="Second of the run" />
+        <span className="w-10 shrink-0 text-right font-mono text-sm text-white/60">{Math.floor(t)} s</span>
       </div>
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-white/10 p-4"><p className="text-sm text-white/50">Phase</p><p className="mt-1 font-medium">{phase[2]}</p></div>
-        <div className="rounded-2xl border border-volt/30 bg-volt/5 p-4"><p className="text-sm text-white/50">volt.rs</p><p className="mt-1 text-2xl font-semibold tabular-nums text-volt">{at.volt} MB</p></div>
-        <div className="rounded-2xl border border-white/10 p-4"><p className="text-sm text-white/50">Next.js</p><p className="mt-1 text-2xl font-semibold tabular-nums">{at.next} MB</p></div>
+      <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
+        <div className="rounded-2xl border border-white/10 p-3 sm:p-4"><p className="text-xs text-white/50 sm:text-sm">Phase</p><p className="mt-1 text-sm font-medium sm:text-base">{phase[2]}</p></div>
+        <div className="rounded-2xl border border-volt/30 bg-volt/5 p-3 sm:p-4"><p className="text-xs text-white/50 sm:text-sm">volt.rs</p><p className="mt-1 text-lg font-semibold sm:text-2xl tabular-nums text-volt">{at.volt} MB</p></div>
+        <div className="rounded-2xl border border-white/10 p-3 sm:p-4"><p className="text-xs text-white/50 sm:text-sm">Next.js</p><p className="mt-1 text-lg font-semibold sm:text-2xl tabular-nums">{at.next} MB</p></div>
       </div>
-      <svg viewBox={`0 0 ${W} ${H + 30}`} className="mt-6 w-full" role="img" aria-label={`Memory at second ${Math.floor(t)}: volt.rs ${at.volt} MB, Next.js ${at.next} MB`}>
+      <div className="-mx-5 mt-6 overflow-x-auto px-5 sm:mx-0 sm:px-0"><svg viewBox={`0 0 ${W} ${H + 30}`} className="w-full min-w-[640px]" role="img" aria-label={`Memory at second ${Math.floor(t)}: volt.rs ${at.volt} MB, Next.js ${at.next} MB`}>
         {PHASES.map(([a, b, label], i) => (
           <g key={label}>
             <rect x={x(a)} y={0} width={x(b) - x(a)} height={H} fill={i % 2 ? "rgba(255,255,255,.025)" : "transparent"} />
-            <text x={x(a) + 6} y={H + 20} fontSize={12} fill="rgba(255,255,255,.4)" className="hidden sm:block">{label}</text>
+            <text x={x(a) + 6} y={H + 20} fontSize={13} fill="rgba(255,255,255,.45)">{label}</text>
           </g>
         ))}
         {[0, 100, 200, 300].map((v) => (
@@ -70,7 +70,7 @@ export function MemoryPlayer() {
         <line x1={x(t)} x2={x(t)} y1={0} y2={H} stroke="rgba(255,255,255,.5)" />
         <circle cx={x(t)} cy={y(at.next)} r={5} fill="#fff" />
         <circle cx={x(t)} cy={y(at.volt)} r={5} fill="#ffd60a" />
-      </svg>
+      </svg></div>
     </div>
   );
 }

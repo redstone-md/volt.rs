@@ -19,10 +19,10 @@ export function OgEditor() {
   const [theme, setTheme] = useState(THEMES[0]);
   const esc = (s: string) => s.replace(/"/g, "&quot;");
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_1.25fr]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
       <div className="space-y-4">
-        <label className="block text-sm"><span className="text-white/60">Title</span><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} className="mt-1.5 h-10 w-full rounded-xl border border-white/15 bg-black/40 px-3 outline-none focus:border-volt" /></label>
-        <label className="block text-sm"><span className="text-white/60">Tags</span><input value={eyebrow} onChange={(e) => setEyebrow(e.target.value)} maxLength={40} className="mt-1.5 h-10 w-full rounded-xl border border-white/15 bg-black/40 px-3 outline-none focus:border-volt" /></label>
+        <label className="block text-sm"><span className="text-white/60">Title</span><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} className="mt-1.5 h-10 w-full rounded-xl border border-white/15 bg-black/40 px-3 outline-none focus:border-volt focus-visible:outline-none" /></label>
+        <label className="block text-sm"><span className="text-white/60">Tags</span><input value={eyebrow} onChange={(e) => setEyebrow(e.target.value)} maxLength={40} className="mt-1.5 h-10 w-full rounded-xl border border-white/15 bg-black/40 px-3 outline-none focus:border-volt focus-visible:outline-none" /></label>
         <div className="text-sm">
           <span className="text-white/60">Colours</span>
           <div className="mt-1.5 flex flex-wrap gap-2">

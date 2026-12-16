@@ -23,7 +23,7 @@ function Landing({ a }: { a: Accounts }) {
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(70%_70%_at_50%_0%,rgba(59,130,246,.35),rgba(139,92,246,.25)_40%,transparent)]" />
         <div className="relative">
           <span className="rounded-full border border-white/15 px-3 py-1 text-xs text-zinc-300">Teams · Stripe billing · Rust server</span>
-          <h1 className="mx-auto mt-6 max-w-xl text-4xl font-semibold tracking-tight @3xl:text-6xl">The SaaS for <span className="rounded-lg bg-violet-500 px-2 whitespace-nowrap">your team</span></h1>
+          <h2 className="mx-auto mt-6 max-w-xl text-4xl font-semibold tracking-tight @3xl:text-6xl">The SaaS for <span className="rounded-lg bg-violet-500 px-2 whitespace-nowrap">your team</span></h2>
           <p className="mx-auto mt-4 max-w-md text-zinc-400">Accounts, teams with roles and invitations, plans with seat limits and Stripe subscriptions, ready on the first commit.</p>
           <div className="mt-8 flex justify-center gap-3">
             <button type="button" className="rounded-md bg-violet-500 px-4 py-2 text-sm font-medium" onClick={() => go("/sign-in?next=/teams/acme-inc")}>Start for free</button>

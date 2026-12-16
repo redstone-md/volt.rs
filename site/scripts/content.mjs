@@ -3,6 +3,7 @@
 // read the generated JSON, because static generation runs in QuickJS without
 // file system access.
 
+import { execFileSync } from "node:child_process";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -76,7 +77,7 @@ async function convert(slug) {
   });
   const html = await marked.parse(md);
   const para = marked.lexer(md).find((t) => t.type === "paragraph");
-  const description = (para?.text ?? "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[`*_]/g, "").replace(/\s+/g, " ").trim().slice(0, 200);
+  const description = (para?.text ?? "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[`*_]/g, "").replace(/\s+/g, " ").trim().replace(/:$/, ".").slice(0, 200);
   return { slug, title, description, html, toc, source: `${repo}/blob/main/docs/${slug}.md` };
 }
 
@@ -100,10 +101,19 @@ const plain = new Marked({ gfm: true });
 // Changelog: one entry per `## <version>` section of CHANGELOG.md.
 const changelogMd = await readFile(join(root, "..", "CHANGELOG.md"), "utf8");
 const releases = [];
+// The release date is the tag's commit date; CI checks out with full history so the tags are there.
+function tagDate(version) {
+  try {
+    return execFileSync("git", ["log", "-1", "--format=%cs", `v${version}`], { cwd: root, stdio: ["ignore", "pipe", "ignore"] }).toString().trim() || null;
+  } catch {
+    return null;
+  }
+}
 for (const part of changelogMd.split(/^## /m).slice(1)) {
   const [heading, ...rest] = part.split("\n");
   const items = plain.lexer(rest.join("\n")).filter((t) => t.type === "list").flatMap((l) => l.items.map((i) => plain.parseInline(i.text)));
-  releases.push({ version: heading.trim(), items: items });
+  const version = heading.trim();
+  releases.push({ version, date: tagDate(version), items });
 }
 await writeFile(join(root, "content", "changelog.json"), JSON.stringify(releases));
 console.log(`changelog: ${releases.length} releases written to content/changelog.json`);
@@ -111,18 +121,32 @@ console.log(`changelog: ${releases.length} releases written to content/changelog
 // Templates: template.json and the feature table of each template's README.
 const templatesDir = join(root, "..", "crates", "voltrs-cli", "templates");
 const templates = {};
+const skip = /^(AGENTS\.md|README\.md|_gitignore|components\.json|tsconfig\.json|template\.json|node_modules)$/;
+async function filesOf(dir, prefix = "") {
+  const out = [];
+  for (const e of (await readdir(dir, { withFileTypes: true })).sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name))) {
+    if (skip.test(e.name)) continue;
+    if (e.isDirectory()) out.push(`${prefix}${e.name}/`, ...(await filesOf(join(dir, e.name), `${prefix}  `)));
+    else out.push(`${prefix}${e.name}`);
+  }
+  return out;
+}
 for (const name of (await readdir(templatesDir)).sort()) {
   const readme = await readFile(join(templatesDir, name, "README.md"), "utf8").catch(() => "");
   const meta = JSON.parse(await readFile(join(templatesDir, name, "template.json"), "utf8").catch(() => "{}"));
   const tables = plain.lexer(readme).filter((t) => t.type === "table");
   const table = tables.find((t) => /feature/i.test(t.header[0]?.text ?? ""));
   const env = tables.find((t) => /variable/i.test(t.header[0]?.text ?? ""));
+  const tokens = plain.lexer(readme);
+  const at = tokens.findIndex((t) => t.type === "heading" && /structure/i.test(t.text));
+  const tree = at >= 0 ? tokens.slice(at).find((t) => t.type === "code")?.text : null;
   templates[name] = {
     extends: meta.extends ?? null,
     options: meta.options ?? {},
     tags: meta.tags ?? [],
     features: (table?.rows ?? []).map((r) => ({ feature: plain.parseInline(r[0].text), where: plain.parseInline(r[1].text) })),
-    env: (env?.rows ?? []).map((r) => ({ name: plain.parseInline(r[0].text), purpose: plain.parseInline(r[1].text) })),
+    env: env ? { head: env.header.map((c) => c.text), rows: env.rows.map((r) => r.map((c) => plain.parseInline(c.text))) } : null,
+    tree: tree ?? (await filesOf(join(templatesDir, name))).join("\n"),
   };
 }
 await writeFile(join(root, "content", "templates.json"), JSON.stringify(templates));
@@ -142,3 +166,14 @@ for (const t of migrating) {
 }
 await writeFile(join(root, "content", "compat.json"), JSON.stringify(compat));
 console.log(`compat: ${compat.length} rows written to content/compat.json`);
+
+// Share cards: one prerendered route handler per card in lib/og.ts, exported as /og/<key>.png.
+const featureSlugs = [...(await readFile(join(root, "lib", "features.ts"), "utf8")).matchAll(/slug: "([a-z0-9-]+)"/g)].map((m) => m[1]);
+const cards = ["home", "features", "benchmarks", "templates", "changelog", "docs",
+  ...featureSlugs.map((s) => `feature-${s}`), ...Object.keys(templates).map((n) => `template-${n}`), ...pages.map((p) => `doc-${p.slug}`)];
+for (const key of cards) {
+  const dir = join(root, "app", "og", `${key}.png`);
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "route.tsx"), `// Generated by scripts/content.mjs.\nimport { card } from "@/components/og/route";\n\nexport const dynamic = "force-static";\nexport const GET = card("${key}");\n`);
+}
+console.log(`og: ${cards.length} share cards routed under app/og/`);

@@ -17,15 +17,15 @@ export function FeaturePage({ slug, children }: { slug: string; children: ReactN
         <section className="relative isolate overflow-hidden">
           <div aria-hidden className="absolute -top-40 left-1/2 -z-10 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(255,214,10,0.12),transparent)]" />
           <div className="mx-auto max-w-6xl px-5 pt-32 sm:pt-40">
-            <nav className="flex flex-wrap gap-2 text-sm" aria-label="Features">
+            <nav className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 text-sm [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0" aria-label="Features">
               {FEATURES.map((x) => (
-                <Link key={x.slug} href={`/features/${x.slug}`} aria-current={x.slug === slug ? "page" : undefined} className={`rounded-full border px-3.5 py-1.5 ${x.slug === slug ? "border-volt/60 bg-volt/10 text-white" : "border-white/10 text-white/55 hover:text-white"}`}>
+                <Link key={x.slug} href={`/features/${x.slug}`} aria-current={x.slug === slug ? "page" : undefined} className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 ${x.slug === slug ? "border-volt/60 bg-volt/10 text-white" : "border-white/10 text-white/55 hover:text-white"}`}>
                   {x.title}
                 </Link>
               ))}
             </nav>
             <h1 className="mt-10 max-w-4xl text-5xl leading-[1.02] font-semibold tracking-tight sm:text-7xl">{f.title}</h1>
-            <p className="mt-6 max-w-2xl text-lg text-white/60">{f.lead}</p>
+            <p className="mt-6 max-w-2xl text-lg text-white/60 [&_code]:whitespace-nowrap">{md(f.lead)}</p>
           </div>
         </section>
         <section className="mx-auto max-w-6xl px-5 pt-14">{children}</section>

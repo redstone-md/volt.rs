@@ -12,8 +12,8 @@ const COLUMNS: [string, [string, string][]][] = [
 export function SiteFooter() {
   return (
     <footer className="border-t border-white/10">
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
-        <div>
+      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-10 px-5 py-14 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+        <div className="col-span-2 lg:col-span-1">
           <Link href="/" className="flex items-center gap-2 font-semibold">
             <span className="size-2.5 rounded-full bg-volt shadow-[0_0_12px_#ffd60a]" />
             volt.rs

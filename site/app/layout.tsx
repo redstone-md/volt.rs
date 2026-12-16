@@ -1,6 +1,8 @@
 import type { LayoutProps, Metadata } from "volt-rs";
 
 import { fontClasses } from "@/lib/fonts";
+import { SITE } from "@/lib/nav";
+import { ogImage } from "@/lib/og-meta";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -8,7 +10,8 @@ export const metadata: Metadata = {
   description:
     "Next.js App Router pages and next/* imports served by one native Rust binary. Rust loaders and actions, React rendered on embedded QuickJS, no Node.js in production.",
   icons: "/favicon.svg",
-  openGraph: { type: "website", siteName: "volt.rs" },
+  metadataBase: new URL(SITE),
+  ...ogImage("home", "volt.rs: React on a Rust server"),
 };
 
 export const viewport = { themeColor: "#07070a", colorScheme: "dark" };

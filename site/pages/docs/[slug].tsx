@@ -1,7 +1,7 @@
 import type { GetStaticPaths, GetStaticProps } from "next";
-import Head from "next/head";
 import Link from "volt-rs/link";
 
+import { DocsHead } from "@/components/docs-head";
 import { DocsShell } from "@/components/docs-shell";
 import { type DocPage, pages, type Section, sections } from "@/lib/docs";
 
@@ -22,10 +22,7 @@ export const getStaticProps: GetStaticProps<Props> = ({ params }) => {
 export default function Doc({ page, sections, prev, next }: Props) {
   return (
     <DocsShell sections={sections} current={page.slug} toc={page.toc}>
-      <Head>
-        <title>{`${page.title} · volt.rs`}</title>
-        <meta name="description" content={page.description} />
-      </Head>
+      <DocsHead title={`${page.title} · volt.rs`} description={page.description} card={`doc-${page.slug}`} path={`/docs/${page.slug}/`} />
       <article>
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">{page.title}</h1>
         <div className="prose mt-8 max-w-3xl" dangerouslySetInnerHTML={{ __html: page.html }} />

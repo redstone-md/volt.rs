@@ -42,8 +42,8 @@ export function CopyCommand({ className = "", cmd = "npm create volt-rs@latest m
         try { await navigator.clipboard.writeText(cmd); setDone(true); } catch { setDone(false); }
       }}
     >
-      <code className="whitespace-nowrap text-xs sm:text-sm">{cmd}</code>
-      <span className="opacity-60">{done ? "Copied" : "Copy"}</span>
+      <code className="min-w-0 overflow-x-auto whitespace-nowrap text-xs sm:text-sm">{cmd}</code>
+      <span className="shrink-0 opacity-60">{done ? "Copied" : "Copy"}</span>
     </button>
   );
 }

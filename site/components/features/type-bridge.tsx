@@ -39,11 +39,11 @@ export function TypeBridge() {
           <div className="text-white/45">#[model]{renameAll && <><br />#[serde(rename_all = &quot;camelCase&quot;)]</>}</div>
           <div>{tok("pub struct ", "text-volt")}NewPost {"{"}</div>
           {fields.map((f, i) => (
-            <div key={i} className="group flex flex-wrap items-center gap-1 pl-4">
+            <div key={i} className="group flex items-center gap-1 pl-2 sm:pl-4">
               {tok("pub ", "text-volt")}
-              <input value={f.name} onChange={(e) => set(i, { name: e.target.value.toLowerCase() })} aria-label={`Field ${i + 1} name`} className={`w-32 rounded bg-white/5 px-1.5 text-white outline-none focus:ring-1 focus:ring-volt ${valid(f.name) ? "" : "ring-1 ring-red-400"}`} />
+              <input value={f.name} onChange={(e) => set(i, { name: e.target.value.toLowerCase() })} aria-label={`Field ${i + 1} name`} className={`w-20 min-w-0 rounded bg-white/5 sm:w-32 px-1.5 text-white outline-none focus:ring-1 focus:ring-volt ${valid(f.name) ? "" : "ring-1 ring-red-400"}`} />
               <span className="text-white/40">:</span>
-              <select value={f.type} onChange={(e) => set(i, { type: e.target.value as Field["type"] })} aria-label={`Field ${i + 1} type`} className="rounded bg-white/5 px-1 text-emerald-300 outline-none focus:ring-1 focus:ring-volt">
+              <select value={f.type} onChange={(e) => set(i, { type: e.target.value as Field["type"] })} aria-label={`Field ${i + 1} type`} className="min-w-0 rounded bg-white/5 px-1 text-emerald-300 outline-none focus:ring-1 focus:ring-volt">
                 {Object.keys(TYPES).map((t) => <option key={t} value={t} className="bg-black">{t}</option>)}
               </select>
               <span className="text-white/40">,</span>

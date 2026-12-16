@@ -10,7 +10,7 @@ export function Overview({ orders }: { orders: Order[] }) {
   const max = Math.max(...o.days);
   return (
     <Shell>
-      <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
+      <h2 className="text-2xl font-semibold tracking-tight">Overview</h2>
       <div className="mt-5 grid grid-cols-2 gap-3 @4xl:grid-cols-4">
         {[["Revenue", money(o.revenue)], ["Orders", String(o.count)], ["Pending", String(o.pending)], ["Refund rate", `${(o.refundRate * 100).toFixed(1)}%`]].map(([k, v]) => (
           <Card key={k} className="p-4">
@@ -68,7 +68,7 @@ export function Orders({ full, orders }: { full: string; orders: Order[] }) {
   const rows = matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   return (
     <Shell>
-      <h1 className="text-2xl font-semibold tracking-tight">Orders</h1>
+      <h2 className="text-2xl font-semibold tracking-tight">Orders</h2>
       <p className="text-sm text-zinc-500">Filters, search and the page live in the URL, so the loader reads them with ctx.query().</p>
       <div className="mt-5 flex flex-wrap gap-2">
         {[null, ...STATUSES].map((s) => (
@@ -113,7 +113,7 @@ export function OrderPage({ order, setStatus }: { order: Order; setStatus: (s: S
     <Shell>
       <DLink to="/orders" className="text-sm text-zinc-500 hover:text-zinc-900">← Orders</DLink>
       <div className="mt-2 flex items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Order #{order.id}</h1>
+        <h2 className="text-2xl font-semibold tracking-tight">Order #{order.id}</h2>
         <StatusBadge status={order.status} />
       </div>
       <Card className="mt-5 grid gap-4 p-5 text-sm @2xl:grid-cols-3">

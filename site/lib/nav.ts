@@ -1,4 +1,6 @@
 export const REPO = "https://github.com/redstone-md/volt.rs";
+/** Where the site is published; keep in step with `[site] url` in volt.toml and public/CNAME. */
+export const SITE = "https://volt.but.red";
 
 export type Section = "features" | "benchmarks" | "templates" | "docs" | "changelog";
 

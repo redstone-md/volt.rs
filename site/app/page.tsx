@@ -3,18 +3,14 @@ import TodoDemo from "@/components/demos/todo";
 import { SiteFooter } from "@/components/site/footer";
 import { FEATURES } from "@/lib/features";
 import LightRays from "@/components/rb/LightRays";
-import BlurText from "@/components/rb/BlurText";
 import ShinyText from "@/components/rb/ShinyText";
-import StarBorder from "@/components/rb/StarBorder";
 import CountUp from "@/components/rb/CountUp";
 import SpotlightCard from "@/components/rb/SpotlightCard";
-import MagicBento from "@/components/rb/MagicBento";
-import DarkVeil from "@/components/rb/DarkVeil";
 import { Marquee } from "@/components/magicui/marquee";
 import Link from "volt-rs/link";
 import { CopyCommand, RUST, TSX, highlight } from "@/components/shared";
 import { SiteHeader } from "@/components/site/header";
-import { DOCS, IMPORTS, M, TRACE } from "@/lib/data";
+import { DOCS, IMPORTS, M } from "@/lib/data";
 import { TEMPLATES } from "@/lib/templates";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
@@ -34,25 +30,11 @@ function Bars({ a, b, unit = "" }: { a: number; b: number; unit?: string }) {
   );
 }
 
-function Spark() {
-  const max = 360, w = 300, h = 90;
-  const path = (k: "volt" | "next") => TRACE.map((p, i) => `${i ? "L" : "M"}${(i / 80) * w} ${h - (p[k] / max) * h}`).join("");
-  return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="mt-auto h-24 w-full" preserveAspectRatio="none" aria-hidden>
-      <path d={path("next")} fill="none" stroke="rgba(255,255,255,.35)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-      <path d={path("volt")} fill="none" stroke="#ffd60a" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
-      <line x1="0" x2={w} y1={h - (70 / max) * h} y2={h - (70 / max) * h} stroke="rgba(255,255,255,.4)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
-
-const bento = [
-  { label: "Memory", title: `${M.peak[0]} MB at peak`, description: `256 connections for 20 s. Next.js peaked at ${M.peak[1]} MB.`, visual: <Spark />, colSpan: 2 },
-  { label: "Throughput", title: `${(M.dyn[0] / M.dyn[1]).toFixed(1)}× server renders`, description: "Requests per second on a dynamic page, 64 connections.", visual: <Bars a={M.dyn[0]} b={M.dyn[1]} /> },
-  { label: "Static", title: `${fmt(M.stat[0])} req/s`, description: "Prerendered pages served from memory with precomputed headers.", visual: <Bars a={M.stat[0]} b={M.stat[1]} /> },
-  { label: "Cold start", title: `${M.start[0]} ms to first page`, description: "Process start to the first rendered response.", visual: <Bars a={M.start[0]} b={M.start[1]} unit=" ms" /> },
-  { label: "Deploy", title: "One 12 MB binary", description: `Plus 3.5 MB of assets. Next.js needed ${M.deploy[1]} MB with node_modules.`, visual: <Bars a={M.deploy[0]} b={M.deploy[1]} unit=" MB" />, colSpan: 2 },
-  { label: "Overload", title: `p99 ${M.p99_256[0]} ms`, description: "Latency at 256 connections, where Next.js reached 2 s.", visual: <Bars a={M.p99_256[0]} b={M.p99_256[1]} unit=" ms" /> },
+const compare = [
+  { label: "Server-rendered pages", title: `${(M.dyn[0] / M.dyn[1]).toFixed(1)}× the requests`, visual: <Bars a={M.dyn[0]} b={M.dyn[1]} /> },
+  { label: "Static pages", title: `${fmt(M.stat[0])} req/s`, visual: <Bars a={M.stat[0]} b={M.stat[1]} /> },
+  { label: "p99 at 256 connections", title: `${M.p99_256[0]} ms`, visual: <Bars a={M.p99_256[0]} b={M.p99_256[1]} unit=" ms" /> },
+  { label: "What you deploy", title: "One 12 MB binary", visual: <Bars a={M.deploy[0]} b={M.deploy[1]} unit=" MB" /> },
 ];
 
 export default function Home() {
@@ -71,11 +53,11 @@ export default function Home() {
           <ShinyText text={`Measured against Next.js ${M.next} on ${M.date}`} speed={3} />
         </Link>
         <h1 className="max-w-4xl text-5xl font-semibold leading-[1.02] tracking-tight sm:text-7xl md:text-8xl">
-          <BlurText text="React on a Rust server" delay={120} animateBy="words" direction="top" className="justify-center" />
+          React on a Rust server
         </h1>
         <p className="mt-7 max-w-2xl text-lg text-white/65 sm:text-xl">Your Next.js App Router pages and <code className="font-mono text-white/85">next/*</code> imports, served by one native binary. Rust loaders and actions, React on embedded QuickJS, no Node.js in production.</p>
         <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-          <StarBorder as={Link} href="/docs/getting-started" color="#ffd60a" duration={5}>Start a project</StarBorder>
+          <Link href="/docs/getting-started" className="rounded-full bg-volt px-6 py-3 text-sm font-semibold text-black shadow-[0_0_40px_-8px_rgba(255,214,10,0.7)] transition hover:bg-volt-soft">Start a project</Link>
           <Link href="/templates" className="rounded-full border border-white/15 px-5 py-3 text-sm backdrop-blur hover:bg-white/10">Try a template</Link>
           <CopyCommand className="flex items-center gap-4 rounded-full border border-white/15 bg-white/5 px-5 py-3 font-mono text-sm backdrop-blur hover:bg-white/10" />
         </div>
@@ -96,20 +78,24 @@ export default function Home() {
         </Marquee>
       </section>
 
-      <section id="numbers" className="mx-auto max-w-6xl px-5 py-28">
-        <div className="mb-12 max-w-2xl">
-          <h2 className="text-4xl font-semibold tracking-tight sm:text-5xl">Same app, same machine, measured</h2>
-          <p className="mt-4 text-white/60">A shadcn/ui todo list with server actions, 4 vCPU, <code className="font-mono">oha</code> for 10 s after a warm-up. volt.rs {M.volt} against Next.js {M.next} on Node.js {M.node}, two runs averaged, {M.date}.</p>
-        </div>
-        <MagicBento items={bento} columns={4} rowHeight={230} theme="dark" glowColor="#ffd60a" enableStars particleCount={10} textAutoHide={false} />
-      </section>
-
-      <section className="mx-auto max-w-6xl px-5 pb-28">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
-          <h2 className="max-w-2xl text-4xl font-semibold tracking-tight sm:text-5xl">Memory through an 80 second run</h2>
+      <section id="numbers" className="mx-auto max-w-6xl px-5 py-24 sm:py-28">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div className="max-w-2xl">
+            <h2 className="text-4xl font-semibold tracking-tight sm:text-5xl">Same app, same machine, measured</h2>
+            <p className="mt-4 text-white/60">A shadcn/ui todo list with server actions, 4 vCPU, <code className="font-mono">oha</code> for 10 s after a warm-up. volt.rs {M.volt} against Next.js {M.next} on Node.js {M.node}, two runs averaged, {M.date}.</p>
+          </div>
           <Link href="/benchmarks" className="rounded-full border border-white/15 bg-white/5 px-5 py-2.5 text-sm hover:bg-white/10">Every benchmark</Link>
         </div>
-        <MemoryPlayer />
+        <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {compare.map((c) => (
+            <div key={c.label} className="flex min-h-44 flex-col rounded-2xl border border-white/10 bg-white/[.03] p-5">
+              <div className="text-sm text-white/50">{c.label}</div>
+              <div className="mt-1 mb-5 text-xl font-semibold tracking-tight">{c.title}</div>
+              {c.visual}
+            </div>
+          ))}
+        </div>
+        <div className="mt-3"><MemoryPlayer /></div>
       </section>
 
       <section id="code" className="mx-auto max-w-6xl px-5 pb-28">
@@ -124,7 +110,7 @@ export default function Home() {
               </div>
             ))}
           </div>
-          <TodoDemo height="h-[470px]" />
+          <TodoDemo height="h-[540px]" />
         </div>
       </section>
 
@@ -156,22 +142,27 @@ export default function Home() {
           </div>
           <Link href="/templates" className="rounded-full border border-white/15 bg-white/5 px-5 py-2.5 text-sm hover:bg-white/10">Compare templates</Link>
         </div>
-        <div className="mt-10 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {TEMPLATES.map((t) => (
             <Link key={t.name} href={`/templates/${t.name}`} className="group overflow-hidden rounded-2xl border border-white/10 bg-white/[.03] transition hover:border-white/30">
-              <img src={t.shots[0].src} alt="" loading="lazy" className="aspect-[16/10] w-full object-cover object-top opacity-90 transition group-hover:opacity-100" />
-              <span className="block px-4 pt-3 font-medium">{t.title}</span>
-              <span className="block px-4 pb-4 font-mono text-xs text-white/45">--template {t.name}</span>
+              <img src={t.shots[0].src} alt="" width={t.shots[0].width} height={t.shots[0].height} loading="lazy" className="aspect-[16/10] w-full bg-white/5 object-cover object-top transition duration-500 group-hover:scale-[1.03]" />
+              <span className="flex items-baseline justify-between gap-3 px-4 py-3"><span className="font-medium">{t.title}</span><code className="shrink-0 font-mono text-xs text-white/45">{t.name}</code></span>
             </Link>
           ))}
         </div>
       </section>
 
-      <section className="relative isolate mx-auto mb-24 max-w-6xl overflow-hidden rounded-3xl border border-white/10 px-6 py-24 text-center">
-        <div className="absolute inset-0 -z-10"><DarkVeil color="#ffd60a" speed={0.5} brightness={0.9} /></div>
-        <h2 className="mx-auto max-w-2xl text-4xl font-semibold tracking-tight sm:text-6xl">One command to a running app</h2>
-        <div className="mt-8 flex justify-center"><CopyCommand className="flex items-center gap-4 rounded-full border border-white/20 bg-black/50 px-6 py-3.5 font-mono text-sm backdrop-blur hover:bg-black/70" /></div>
-      </section>
+      <div className="mx-auto max-w-6xl px-5 pb-24">
+        <section className="relative isolate overflow-hidden rounded-3xl border border-white/10 bg-[radial-gradient(ellipse_at_top,rgba(255,214,10,0.16),transparent_60%)] px-6 py-20 text-center sm:py-24">
+          <h2 className="mx-auto max-w-2xl text-4xl font-semibold tracking-tight sm:text-6xl">One command to a running app</h2>
+          <p className="mx-auto mt-5 max-w-xl text-white/60">Pick the default todo list or any template, then read the guide while it installs.</p>
+          <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+            <CopyCommand className="flex max-w-full items-center gap-4 rounded-full border border-white/20 bg-black/50 px-6 py-3.5 font-mono text-sm hover:bg-black/70" />
+            <Link href="/docs/getting-started" className="rounded-full bg-volt px-6 py-3.5 text-sm font-semibold text-black hover:bg-volt-soft">Read the guide</Link>
+            <Link href="/templates" className="rounded-full border border-white/15 px-6 py-3.5 text-sm hover:bg-white/10">Browse templates</Link>
+          </div>
+        </section>
+      </div>
       </main>
       <SiteFooter />
     </>

@@ -42,7 +42,7 @@ function Home({ todos, setTodos }: { todos: Todo[]; setTodos: (t: Todo[]) => voi
   };
   return (
     <Shell name="my-app">
-      <h1 className="text-3xl font-bold tracking-tight">React on a Rust server</h1>
+      <h2 className="text-3xl font-bold tracking-tight">React on a Rust server</h2>
       <p className="mt-2 text-zinc-500">The list below came from a Rust loader and was rendered to HTML by React inside the Rust process. Every change runs a Rust server action.</p>
       <Card className="mt-8 p-6">
         <p className="font-semibold">Todos</p>
@@ -77,7 +77,7 @@ function Home({ todos, setTodos }: { todos: Todo[]; setTodos: (t: Todo[]) => voi
 function About({ name, text }: { name: string; text: string }) {
   return (
     <Shell name={name}>
-      <h1 className="text-3xl font-bold tracking-tight">About</h1>
+      <h2 className="text-3xl font-bold tracking-tight">About</h2>
       <p className="mt-2 text-zinc-500">{text}</p>
     </Shell>
   );
@@ -115,7 +115,7 @@ export function WebDemo() {
           <About name="my-app" text="Exported with volt export: plain files, no server. Add Cargo.toml and server/main.rs when you need Rust loaders." />
         ) : (
           <Shell name="my-app">
-            <h1 className="text-3xl font-bold tracking-tight">React, served by Rust</h1>
+            <h2 className="text-3xl font-bold tracking-tight">React, served by Rust</h2>
             <p className="mt-2 text-zinc-500">This page was rendered on the server and hydrated in the browser.</p>
             <Card className="mt-8 p-6">
               <p className="font-semibold">Counter</p>

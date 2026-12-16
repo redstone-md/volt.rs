@@ -34,7 +34,7 @@ function Router({ full, orders, setOrders }: { full: string; orders: Order[]; se
   if (path === "/about") {
     return (
       <Shell>
-        <h1 className="text-2xl font-semibold tracking-tight">About</h1>
+        <h2 className="text-2xl font-semibold tracking-tight">About</h2>
         <p className="mt-2 max-w-prose text-zinc-500">Orders are sample data kept in memory by OrderStore. The Status enum in Rust becomes the &quot;pending&quot; | &quot;paid&quot; | &quot;shipped&quot; | &quot;refunded&quot; union in @volt/api.</p>
       </Shell>
     );
