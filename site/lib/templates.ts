@@ -5,6 +5,12 @@ import blogPost from "@/content/templates/blog.webp";
 import dashShot from "@/content/templates/dashboard.webp";
 import dashOrders from "@/content/templates/dashboard-orders.webp";
 import defaultShot from "@/content/templates/default.webp";
+import fullstackShot from "@/content/templates/fullstack.webp";
+import fullstackSettings from "@/content/templates/fullstack-settings.webp";
+import fullstackSignIn from "@/content/templates/fullstack-sign-in.webp";
+import saasShot from "@/content/templates/saas.webp";
+import saasBilling from "@/content/templates/saas-billing.webp";
+import saasTeam from "@/content/templates/saas-team.webp";
 import webShot from "@/content/templates/web.webp";
 
 export type Shot = { src: string; width: number; height: number; alt: string };
@@ -73,5 +79,31 @@ export const TEMPLATES: Template[] = [
     features: ["Filters and pages in the query string", "loading.tsx on navigation", "Rust action with revalidation", "Rust enums as TypeScript unions"],
     needs: "Rust 1.88",
     extends: "default",
+  },
+  {
+    name: "fullstack",
+    title: "Full-stack starter",
+    summary: "Accounts for a real product: email and OAuth sign-in, email links, sessions per device and an admin area, on SQLite, PostgreSQL, MySQL or MongoDB with optional Redis.",
+    shots: [
+      shot(fullstackShot, "Landing page of the fullstack template"),
+      shot(fullstackSignIn, "Sign-in page with OAuth providers"),
+      shot(fullstackSettings, "Account settings with sessions and linked providers"),
+    ],
+    features: ["GitHub, Google and Discord with PKCE", "Verification and reset emails over SMTP", "--db sqlite|postgres|mysql|mongodb, --cache memory|redis", "React Bits components"],
+    needs: "Rust 1.88, VOLT_SECRET in production",
+    extends: "default",
+  },
+  {
+    name: "saas",
+    title: "SaaS starter",
+    summary: "The full-stack starter plus teams with roles and email invitations, plans with seat limits, Stripe Checkout, the customer portal and webhooks, and a landing page with pricing.",
+    shots: [
+      shot(saasShot, "Landing page of the saas template"),
+      shot(saasBilling, "Team billing page with plans and seats"),
+      shot(saasTeam, "Team members and invitations"),
+    ],
+    features: ["Teams, roles and invitations", "Stripe Checkout, portal and signed webhooks", "Seat limits per plan", "React Bits and Magic UI landing"],
+    needs: "Rust 1.88, Stripe keys for payments",
+    extends: "fullstack",
   },
 ];
