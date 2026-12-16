@@ -1,0 +1,47 @@
+# Copy to .env.local and fill in what you use. `volt dev` and `volt start` load it.
+
+# Public origin, used for OAuth callbacks and links in emails.
+APP_URL=http://localhost:3000
+
+# Pick one; the matching cargo feature must be compiled in (see Cargo.toml).
+# Without it, a SQLite file at data/app.db is used.
+# DATABASE_URL=sqlite://data/app.db?mode=rwc
+# DATABASE_URL=postgres://postgres:postgres@localhost:5432/{{name}}
+# DATABASE_URL=mysql://root:root@localhost:3306/{{name}}
+# DATABASE_URL=mongodb://localhost:27017/{{name}}
+
+# Sessions and rate limits in Redis instead of the database and process memory.
+# REDIS_URL=redis://localhost:6379
+
+# 32+ random bytes; required by `volt start`. openssl rand -base64 48
+# VOLT_SECRET=
+
+# OAuth apps. Callback URL: $APP_URL/auth/<github|google|discord>/callback
+# GITHUB_CLIENT_ID=
+# GITHUB_CLIENT_SECRET=
+# GOOGLE_CLIENT_ID=
+# GOOGLE_CLIENT_SECRET=
+# DISCORD_CLIENT_ID=
+# DISCORD_CLIENT_SECRET=
+
+# Email. Without SMTP_URL, emails are printed to the server log.
+# SMTP_URL=smtps://user:password@smtp.example.com:465
+# MAIL_FROM={{name}} <no-reply@example.com>
+
+# Behind a proxy that sets X-Forwarded-For, so rate limits see client addresses.
+# TRUST_PROXY=1
+
+# Store
+# STORE_CURRENCY=USD
+# ORDER_PAYMENT_TIMEOUT_MINUTES=30
+# STORE_SEED=true
+# STORE_EXCHANGE_DIR=data/exchange
+# PAYMENTS_COD=true
+
+# Stripe Checkout; webhook URL: /api/payments/webhook/stripe
+# STRIPE_SECRET_KEY=
+# STRIPE_WEBHOOK_SECRET=
+
+# YooKassa; webhook URL: /api/payments/webhook/yookassa
+# YOOKASSA_SHOP_ID=
+# YOOKASSA_SECRET_KEY=

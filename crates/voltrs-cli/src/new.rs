@@ -10,7 +10,7 @@ use voltrs::log;
 
 static TEMPLATES: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/templates");
 
-pub const TEMPLATE_NAMES: [&str; 7] = ["default", "web", "blog", "auth", "dashboard", "fullstack", "saas"];
+pub const TEMPLATE_NAMES: [&str; 8] = ["default", "web", "blog", "auth", "dashboard", "fullstack", "saas", "store"];
 
 /// Describes a template that only holds its differences from another one.
 const MANIFEST: &str = "template.json";

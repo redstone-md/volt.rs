@@ -20,6 +20,8 @@ cd my-app && npm run dev
 
 Шаблоны: `default` (задачи с действиями на Rust), `web` (без Rust), `blog` (статические посты, Open Graph-картинки, RSS), `auth` (вход, сессии, guards, middleware), `dashboard` (админка с графиком и таблицами с фильтрами), `fullstack` (аккаунты с почтой и OAuth, админка, на SQLite, PostgreSQL, MySQL или MongoDB с Redis по желанию) и `saas` (команды, приглашения, оплата через Stripe, лендинг с тарифами), все на Tailwind CSS и shadcn/ui; последние два используют компоненты React Bits. Выбор: `npm create volt-rs@latest my-app -- --template auth`; подробнее в [Getting started](https://github.com/redstone-md/volt.rs/blob/main/docs/getting-started.md#create-an-app).
 
+Шаблон `store` — полноценный интернет-магазин поверх `fullstack`: каталог, корзина, оформление заказа с оплатой через Stripe, ЮKassa или наличными при получении, несколько складов, админка и обмен данными через JSON API и 1С (CommerceML); подробнее в [описании шаблона](https://github.com/redstone-md/volt.rs/blob/main/docs/store.md).
+
 ## Оглавление
 
 - [Зачем](#зачем)
