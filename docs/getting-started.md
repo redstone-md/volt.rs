@@ -3,7 +3,7 @@
 ## Requirements
 
 - Node.js 18 or newer (for npm packages and Tailwind CSS)
-- Rust 1.88 or newer, only if the app has a Rust server (`default` template)
+- Rust 1.88 or newer, only if the app has a Rust server (every template but `web`; `blog` needs 1.91 for share images)
 
 ## Create an app
 
@@ -11,13 +11,23 @@
 npm create volt-rs@latest my-app
 ```
 
-The scaffolder picks the `default` template (React + Rust server) when `cargo` is installed and the `web` template (React only) otherwise. Choose explicitly with `--template default` or `--template web` (`--web` for short), and skip the dependency install with `--no-install`. npm needs `--` before the options:
+The scaffolder picks the `default` template (React + Rust server) when `cargo` is installed and the `web` template (React only) otherwise. Choose explicitly with `--template <name>` (`--web` for `--template web`), and skip the dependency install with `--no-install`. npm needs `--` before the options:
 
 ```bash
 npm create volt-rs@latest my-app -- --template web
 ```
 
-The `volt` binary can also scaffold. `volt new` always uses the `default` template unless `--template web` is given:
+| Template | What it shows |
+| --- | --- |
+| `default` | Todo list: a Rust loader, server actions and forms that work without JavaScript, shadcn/ui. |
+| `web` | The same pages without a Rust server, for static sites and route handlers. |
+| `blog` | Posts prerendered with `generateStaticParams`, `generateMetadata`, Open Graph images and an icon drawn with `ImageResponse`, `app/sitemap.ts`, `app/robots.ts`, an RSS feed built once (`force-static` route handler) and a like counter served by a Rust action and API route. |
+| `auth` | Sign-up and sign-in actions with field errors (`useActionState`), Argon2 password hashing, server-side sessions in a private cookie, `signed_in` and `admin` guards, `middleware.ts` redirecting to sign-in, and an `error.tsx` for the 401 and 403 that guards answer. |
+| `dashboard` | Admin shell with a sidebar, KPI cards and an SVG revenue chart from a Rust loader, an orders table whose filters, search and pages live in the query string (`ctx.query()`), `loading.tsx`, and status changes through a Rust action with revalidation. Rust enums become TypeScript string unions. |
+
+`blog`, `auth` and `dashboard` are built on `default`: Tailwind CSS v4, shadcn/ui, the same components, styles and `AGENTS.md`.
+
+The `volt` binary can also scaffold. `volt new` always uses the `default` template unless `--template` names another:
 
 ```bash
 cargo install voltrs-cli

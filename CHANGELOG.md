@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Three more templates for `volt new` and `npm create volt-rs`, all on Tailwind CSS v4 and shadcn/ui. `blog` prerenders posts and draws their Open Graph images with `ImageResponse`, generates the sitemap, robots and an RSS feed, and counts likes in Rust. `auth` has sign-up and sign-in with Argon2 hashing, server-side sessions in a private cookie, guards, middleware and the 401 and 403 pages. `dashboard` is an admin shell with KPI cards, a revenue chart and an orders table filtered through the query string, with status changes as Rust actions. `node e2e/run.mjs template:<name>` builds and tests a scaffolded template. A template's `template.json` can name another template in `extends`, and only its own files are copied over that one.
+
 ## 0.0.6
 
 - `Function.prototype.toString` returns the source of server bundle functions again. 0.0.5 compiled the bundle to QuickJS bytecode without source text, so `String(fn)` gave `[native code]` during SSR, and `next-themes` put a broken script into every page (`Unexpected identifier 'code'`). The bytecode now keeps function source, which costs about 2.5 MB per worker, as in 0.0.4 (11 MB with four workers under load); `[server] function_source = false` leaves it out for apps that never stringify functions. `.qbc` files written by 0.0.5 are compiled again.

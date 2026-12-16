@@ -1,0 +1,5 @@
+import type { MetadataRoute } from "volt-rs";
+
+export default function robots(): MetadataRoute.Robots {
+  return { rules: { userAgent: "*", allow: "/", disallow: "/api/" }, sitemap: "/sitemap.xml" };
+}
