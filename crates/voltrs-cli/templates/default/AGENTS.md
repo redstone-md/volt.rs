@@ -2,6 +2,8 @@
 
 This is a [volt.rs](https://github.com/redstone-md/volt.rs) app: React 19 pages, server-rendered by a Rust server. Next.js conventions apply unless stated below.
 
+`README.md` describes what this app adds on top: its modules, configuration and where things live. Read it first.
+
 ## Commands
 
 | Task | Command |

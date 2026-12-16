@@ -10,7 +10,7 @@ On a platform without a prebuilt binary, the npm `volt` bin falls back to `volt`
 
 | Command | Description |
 | --- | --- |
-| `volt new <dir> [--template default\|web\|blog\|auth] [--no-install]` | Scaffold a project; see [templates](./getting-started.md#create-an-app). |
+| `volt new <dir> [--template default\|web\|blog\|auth\|dashboard\|fullstack\|saas] [--db <driver>] [--cache <driver>] [--no-install]` | Scaffold a project; see [templates](./getting-started.md#create-an-app). |
 | `volt dev [--port 3000] [--host 0.0.0.0]` | Dev server: rebuilds on save, React Fast Refresh, recompiles Rust, error overlay. |
 | `volt build` | Production build: release server binary, minified bundles, CSS, prerendered pages, Brotli/gzip. |
 | `volt export` | Production build written as a static site to `out/` (`[build] export_dir`); fails with a list of routes that need the server. See [static generation](static-generation.md#static-export). |

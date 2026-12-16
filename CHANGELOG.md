@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Two more templates. `fullstack` has accounts for a real product: email and password, GitHub, Google and Discord sign-in, email verification, password reset, sessions per device, settings and an admin area, on SQLite, PostgreSQL, MySQL (SeaORM) or MongoDB, with sessions and rate limits in memory or Redis. `saas` adds teams with roles and email invitations, plans with seat limits, Stripe Checkout, the customer portal and signed webhooks, and a landing page with pricing. Both are split into feature modules with domain, application, infrastructure and presentation layers, and use React Bits and Magic UI components that are downloaded at creation instead of shipped, as React Bits' licence requires.
+- `volt new` and `npm create volt-rs` take `--db` and `--cache` for templates that declare such `options` in `template.json`; a template can also run package scripts after install (`setup`) and leave out files of the template it extends (`exclude`).
+- Loaders now see the page's query string on client navigations; they used to read the `/_volt/data` request's own query, so `ctx.query_param()` was empty until a reload.
 - Three more templates for `volt new` and `npm create volt-rs`, all on Tailwind CSS v4 and shadcn/ui. `blog` prerenders posts and draws their Open Graph images with `ImageResponse`, generates the sitemap, robots and an RSS feed, and counts likes in Rust. `auth` has sign-up and sign-in with Argon2 hashing, server-side sessions in a private cookie, guards, middleware and the 401 and 403 pages. `dashboard` is an admin shell with KPI cards, a revenue chart and an orders table filtered through the query string, with status changes as Rust actions. `node e2e/run.mjs template:<name>` builds and tests a scaffolded template. A template's `template.json` can name another template in `extends`, and only its own files are copied over that one.
 
 ## 0.0.6
