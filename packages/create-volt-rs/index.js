@@ -46,10 +46,23 @@ function render(dir, name) {
   }
 }
 
+// A template may hold only its differences from another one, named by `extends` in its template.json.
+function layers(template) {
+  const chain = [];
+  for (let name = template; name; ) {
+    const dir = join(templates, name);
+    if (!existsSync(dir) || chain.includes(dir)) return null;
+    chain.unshift(dir);
+    const manifest = join(dir, "template.json");
+    name = existsSync(manifest) ? JSON.parse(readFileSync(manifest, "utf8")).extends : null;
+  }
+  return chain;
+}
+
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) {
-    console.log("Usage: npm create volt-rs@latest [dir] [--template default|web] [--no-install]");
+    console.log("Usage: npm create volt-rs@latest [dir] [--template default|web|blog|auth|dashboard] [--no-install]");
     return;
   }
   console.log(`\n  ${color("1;33", "⚡ volt.rs")} ${version}\n`);
@@ -65,15 +78,18 @@ async function main() {
     process.exit(1);
   }
   const template = options.template ?? (hasCargo() ? "default" : "web");
-  if (!existsSync(join(templates, template))) {
-    console.error(`  unknown template "${template}" (use default or web)`);
+  const chain = layers(template);
+  if (!chain) {
+    console.error(`  unknown template "${template}" (use default, web, blog, auth or dashboard)`);
     process.exit(1);
   }
-  if (template === "default" && !hasCargo()) {
+  if (template !== "web" && !hasCargo()) {
     console.log(`  ${color("33", "!")} Rust is not installed; the server needs it. Get it at https://rustup.rs\n`);
   }
   const slug = basename(target).toLowerCase().replace(/[^a-z0-9-]/g, "-");
-  cpSync(join(templates, template), target, { recursive: true });
+  for (const dir of chain) {
+    cpSync(dir, target, { recursive: true, filter: (source) => source !== join(dir, "template.json") });
+  }
   render(target, slug);
   console.log(`  ${color("32", "✓")} created ${name} (${template} template)`);
 

@@ -45,7 +45,8 @@ enum Command {
     /// Create a new project
     New {
         path: PathBuf,
-        /// `default` (React + Rust server) or `web` (React only)
+        /// `default` (React + Rust server), `web` (React only), `blog` (static posts, OG images, feeds), `auth`
+        /// (sign-up, sessions, guards, middleware) or `dashboard` (admin shell, charts, filtered tables)
         #[arg(long, short, default_value = "default", value_parser = new::TEMPLATE_NAMES)]
         template: String,
         /// Skip installing npm dependencies
