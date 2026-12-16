@@ -12,6 +12,7 @@ Instructions for coding agents working on the volt.rs repository. For apps built
 | `packages/volt-rs` | npm runtime (plain ESM + `.d.ts`): router, navigation hooks, `Link`, `Form`, `Image`, `Script`, metadata, actions client, SSR and hydration entries, `volt` bin shim. |
 | `packages/create-volt-rs` | `npm create volt-rs` scaffolder; copies the CLI templates at pack time. |
 | `docs/` | User documentation. Keep it in sync with behavior. |
+| `site/` | Landing page and documentation site, a volt app exported to GitHub Pages by `.github/workflows/site.yml`. The docs pages are generated from `docs/`; benchmark figures are in `site/lib/data.ts`. |
 
 ## Commands
 

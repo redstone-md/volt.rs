@@ -1,0 +1,15 @@
+# The site is published to GitHub Pages at https://redstone-md.github.io/volt.rs/
+# by .github/workflows/site.yml. `npm run build` writes it to out/.
+
+[site]
+name = "volt.rs"
+url = "https://redstone-md.github.io"
+language = "en"
+
+[build]
+base_path = "/volt.rs"
+trailing_slash = true
+
+[seo]
+sitemap = true
+robots = true
