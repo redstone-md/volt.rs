@@ -79,7 +79,8 @@ await check("a guest adds to cart and checks out with cash on delivery", async (
   await page.click('button[type="submit"]');
   await page.waitForURL(/\/orders\//);
   number = decodeURIComponent(page.url().split("/orders/").pop());
-  assert.match(await page.textContent("h1"), new RegExp(`Order ${number}`));
+  // The URL changes before the order page has rendered its heading.
+  await page.getByRole("heading", { level: 1, name: `Order ${number}` }).waitFor();
   await context.close();
 });
 
