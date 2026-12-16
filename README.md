@@ -18,7 +18,7 @@ npm create volt-rs@latest my-app
 cd my-app && npm run dev
 ```
 
-Starter templates: `default` (todos with Rust actions), `web` (no Rust), `blog` (prerendered posts, Open Graph images, RSS), `auth` (sign-in, sessions, guards, middleware) and `dashboard` (admin shell, chart, filtered tables), all with Tailwind CSS and shadcn/ui. Pick one with `npm create volt-rs@latest my-app -- --template auth`; see [Getting started](https://github.com/redstone-md/volt.rs/blob/main/docs/getting-started.md#create-an-app).
+Starter templates: `default` (todos with Rust actions), `web` (no Rust), `blog` (prerendered posts, Open Graph images, RSS), `auth` (sign-in, sessions, guards, middleware), `dashboard` (admin shell, chart, filtered tables), `fullstack` (email and OAuth accounts, admin area, on SQLite, PostgreSQL, MySQL or MongoDB with optional Redis) and `saas` (teams, invitations, Stripe billing, landing with pricing), all with Tailwind CSS and shadcn/ui; the last two use React Bits components. Pick one with `npm create volt-rs@latest my-app -- --template auth`; see [Getting started](https://github.com/redstone-md/volt.rs/blob/main/docs/getting-started.md#create-an-app).
 
 ## Contents
 

@@ -25,7 +25,19 @@ npm create volt-rs@latest my-app -- --template web
 | `auth` | Sign-up and sign-in actions with field errors (`useActionState`), Argon2 password hashing, server-side sessions in a private cookie, `signed_in` and `admin` guards, `middleware.ts` redirecting to sign-in, and `unauthorized.tsx` / `forbidden.tsx` for pages a guard refuses. |
 | `dashboard` | Admin shell with a sidebar, KPI cards and an SVG revenue chart from a Rust loader, an orders table whose filters, search and pages live in the query string (`ctx.query()`), `loading.tsx`, and status changes through a Rust action with revalidation. Rust enums become TypeScript string unions. |
 
-`blog`, `auth` and `dashboard` are built on `default`: Tailwind CSS v4, shadcn/ui, the same components, styles and `AGENTS.md`.
+| `fullstack` | Accounts for a real product: email and password with Argon2, GitHub, Google and Discord sign-in with PKCE, email verification and password reset over SMTP, sessions per device, settings and an admin area with roles. Data in SQLite, PostgreSQL or MySQL (SeaORM with migrations) or MongoDB; sessions and rate limits in memory or Redis. Landing and auth pages use React Bits. |
+| `saas` | `fullstack` plus teams with owner, admin and member roles, email invitations, plans with seat limits, Stripe Checkout, the customer portal and signed webhooks, and a landing page with pricing, testimonials and FAQ. |
+
+`blog`, `auth` and `dashboard` are built on `default`: Tailwind CSS v4, shadcn/ui, the same components, styles and `AGENTS.md`. `fullstack` is built on `default` and `saas` on `fullstack`.
+
+`fullstack` and `saas` take the database and cache at creation; each is a cargo feature, and `DATABASE_URL` and `REDIS_URL` pick one at start, so you can switch later:
+
+```bash
+npm create volt-rs@latest my-app -- --template saas --db postgres --cache redis
+volt new my-app --template fullstack --db mongodb
+```
+
+`--db` is `sqlite` (default), `postgres`, `mysql` or `mongodb`; `--cache` is `memory` (default) or `redis`. After installing, they run `npm run ui`, which downloads their [React Bits](https://reactbits.dev) and [Magic UI](https://magicui.design) components with the shadcn CLI: React Bits' licence (MIT with the Commons Clause) allows using them in an app but not redistributing them as a template. See the generated `README.md` for configuration, OAuth apps and Stripe.
 
 The `volt` binary can also scaffold. `volt new` always uses the `default` template unless `--template` names another:
 
