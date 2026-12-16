@@ -1,0 +1,3 @@
+{
+  "ignore": ["site/components/rb/**", "site/components/magicui/**"]
+}
