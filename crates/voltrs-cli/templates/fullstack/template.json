@@ -1,0 +1,12 @@
+{
+  "extends": "default",
+  "title": "Full-stack starter",
+  "description": "Accounts with email, GitHub, Google and Discord sign-in, email verification, password reset, sessions in the database or Redis, settings and an admin area, on SQLite, PostgreSQL, MySQL or MongoDB.",
+  "tags": ["auth", "oauth", "database", "redis", "admin", "react-bits"],
+  "options": {
+    "db": { "choices": ["sqlite", "postgres", "mysql", "mongodb"], "default": "sqlite" },
+    "cache": { "choices": ["memory", "redis"], "default": "memory" }
+  },
+  "setup": ["ui"],
+  "exclude": ["app/page.tsx", "app/about/page.tsx"]
+}
