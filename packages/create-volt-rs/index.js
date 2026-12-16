@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, readFileSync, renameSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
@@ -123,6 +123,11 @@ async function main() {
   for (const { dir, skip } of loaded.layers) {
     const left = new Set(["template.json", ...skip].map((path) => join(dir, path)));
     cpSync(dir, target, { recursive: true, filter: (source) => !left.has(source) });
+    // cpSync creates the folder of a left-out file before filtering it; drop the ones left empty.
+    for (const path of skip) {
+      const folder = dirname(join(target, path));
+      if (folder !== target && existsSync(folder) && readdirSync(folder).length === 0) rmdirSync(folder);
+    }
   }
   render(target, { name: slug, version, ...choices });
   const summary = Object.entries(choices).map(([key, value]) => `${key}: ${value}`).join(", ");
