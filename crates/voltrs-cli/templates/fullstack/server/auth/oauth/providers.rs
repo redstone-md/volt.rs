@@ -136,7 +136,7 @@ impl OAuthProviders {
             oauth2::EndpointSet,
         >,
     > {
-        let (_, credentials) = self.enabled.iter().find(|(p, _)| *p == provider).ok_or_else(|| Error::not_found())?;
+        let (_, credentials) = self.enabled.iter().find(|(p, _)| *p == provider).ok_or_else(Error::not_found)?;
         let (auth, token) = provider.endpoints();
         let redirect = format!("{}/auth/{}/callback", self.app_url, provider.id());
         Ok(BasicClient::new(ClientId::new(credentials.client_id.clone()))

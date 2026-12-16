@@ -4,9 +4,9 @@ import { type NextRequest, NextResponse } from "next/server";
 // in server/auth/presentation/guards.rs still verify the session on every loader and action.
 export function middleware(request: NextRequest) {
   if (request.cookies.get("session")) return NextResponse.next();
-  const url = request.nextUrl.clone();
-  url.searchParams.set("next", url.pathname);
-  url.pathname = "/sign-in";
+  // The query is kept so links such as /invite?token=… still work after signing in.
+  const url = new URL("/sign-in", request.url);
+  url.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
   return NextResponse.redirect(url);
 }
 

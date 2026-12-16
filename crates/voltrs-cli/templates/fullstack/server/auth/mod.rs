@@ -24,6 +24,12 @@ pub struct Auth {
     pub providers: OAuthProviders,
 }
 
+/// Read access to accounts for other modules, such as listing the members of a team.
+#[allow(dead_code, reason = "for modules built on this template")]
+pub fn users(services: &Services) -> Arc<dyn domain::UserRepository> {
+    Repositories::new(services).users
+}
+
 pub struct AuthModule;
 
 #[async_trait::async_trait]

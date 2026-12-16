@@ -2,6 +2,8 @@
 
 #[cfg(feature = "sql")]
 mod migrator;
+#[cfg(feature = "sql")]
+pub mod schema;
 
 use voltrs::{Error, Result};
 
@@ -38,10 +40,9 @@ impl Database {
 
     #[cfg(feature = "sql")]
     async fn sql(url: &str) -> Result<Self> {
-        if let Some(path) = url.strip_prefix("sqlite://").and_then(|rest| rest.split('?').next()) {
-            if let Some(dir) = std::path::Path::new(path).parent().filter(|d| !d.as_os_str().is_empty()) {
-                std::fs::create_dir_all(dir).or_internal("cannot create the SQLite directory")?;
-            }
+        let path = url.strip_prefix("sqlite://").and_then(|rest| rest.split('?').next());
+        if let Some(dir) = path.and_then(|p| std::path::Path::new(p).parent()).filter(|d| !d.as_os_str().is_empty()) {
+            std::fs::create_dir_all(dir).or_internal("cannot create the SQLite directory")?;
         }
         let mut options = sea_orm::ConnectOptions::new(url);
         options.max_connections(16).sqlx_logging(false);
