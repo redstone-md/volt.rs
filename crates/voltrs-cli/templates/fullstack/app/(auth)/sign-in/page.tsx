@@ -3,6 +3,7 @@ import Link from "volt-rs/link";
 
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { ActionForm } from "@/components/forms/action-form";
+import { withNext } from "@/lib/next";
 
 export const metadata = { title: "Sign in" };
 
@@ -32,7 +33,7 @@ export default function SignInPage({ data, searchParams }: PageProps<"/sign-in">
       </ActionForm>
       <p className="text-sm text-muted-foreground">
         No account yet?{" "}
-        <Link href="/sign-up" className="text-foreground underline underline-offset-4">
+        <Link href={withNext("/sign-up", next)} className="text-foreground underline underline-offset-4">
           Create one
         </Link>
       </p>
