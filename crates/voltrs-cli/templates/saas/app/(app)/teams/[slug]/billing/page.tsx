@@ -19,7 +19,7 @@ export default function BillingPage({ data, searchParams }: PageProps<"/teams/[s
   return (
     <>
       <TeamHeader team={team} />
-      <div className="grid gap-6">
+      <div className="grid grid-cols-1 gap-6">
         {searchParams.checkout === "success" && (
           <p className="rounded-md border border-brand/40 p-3 text-sm">
             Thanks! Stripe confirms payments in a few seconds; refresh if the plan has not changed yet.

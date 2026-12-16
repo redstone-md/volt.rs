@@ -28,7 +28,7 @@ export default function Home() {
         <div className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-b from-transparent to-background" />
         <div className="mx-auto flex max-w-4xl flex-col items-center px-6 pt-28 pb-32 text-center">
           <span className="mb-6 rounded-full border border-border bg-background/40 px-3 py-1 text-xs backdrop-blur">
-            <ShinyText text="Rust server · React pages · ~20 MB of memory" speed={3} />
+            <ShinyText text="Rust server · React pages · ~30 MB of memory" speed={3} />
           </span>
           <h1 className="sr-only">Ship accounts on day one</h1>
           <div aria-hidden="true">

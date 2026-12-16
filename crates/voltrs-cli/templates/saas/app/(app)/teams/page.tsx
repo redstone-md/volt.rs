@@ -13,7 +13,7 @@ export default function TeamsPage({ data }: PageProps<"/teams">) {
   return (
     <>
       <PageHeader title="Teams" description="Workspaces you share with other people. Each team has its own plan." />
-      <div className="grid gap-6">
+      <div className="grid grid-cols-1 gap-6">
         {data.teams.length === 0 ? (
           <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
             <UsersRound className="mx-auto mb-3 size-6" />

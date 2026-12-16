@@ -15,7 +15,7 @@ export default function SettingsPage({ data, searchParams }: PageProps<"/setting
     <>
       <PageHeader title="Settings" description="Your profile, sign-in methods and devices." />
       {error && <p className="mb-6 rounded-md border border-destructive/40 p-3 text-sm text-destructive">{error}</p>}
-      <div className="grid gap-6">
+      <div className="grid grid-cols-1 gap-6">
         <SettingsSection title="Profile" description="How other people see you.">
           <ActionForm
             action={updateProfile}
