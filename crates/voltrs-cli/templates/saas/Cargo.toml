@@ -1,0 +1,51 @@
+[package]
+name = "{{name}}"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "{{name}}"
+path = "server/main.rs"
+
+# The database and cache drivers are features: `default` holds the ones chosen at `volt new --db --cache`.
+# Several can be compiled in; DATABASE_URL and REDIS_URL pick one at start.
+[features]
+default = ["{{db}}", "{{cache}}"]
+sqlite = ["sql", "sea-orm/sqlx-sqlite", "sea-orm-migration/sqlx-sqlite"]
+postgres = ["sql", "sea-orm/sqlx-postgres", "sea-orm-migration/sqlx-postgres"]
+mysql = ["sql", "sea-orm/sqlx-mysql", "sea-orm-migration/sqlx-mysql"]
+mongodb = ["dep:mongodb", "dep:futures-util", "dep:regex"]
+memory = []
+redis = ["dep:redis"]
+sql = ["dep:sea-orm", "dep:sea-orm-migration"]
+
+[dependencies]
+voltrs = "{{version}}"
+async-trait = "0.1"
+hmac = "0.12"
+lettre = { version = "0.11", default-features = false, features = ["builder", "hostname", "smtp-transport", "tokio1-rustls-tls"] }
+moka = { version = "0.12", features = ["sync"] }
+oauth2 = { version = "5", default-features = false, features = ["reqwest", "rustls-tls"] }
+password-auth = "2"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
+hex = "0.4"
+tokio = { version = "1", features = ["rt-multi-thread", "time"] }
+url = "2"
+uuid = { version = "1", features = ["v4", "v7"] }
+sea-orm = { version = "2", optional = true, default-features = false, features = ["macros", "runtime-tokio-rustls"] }
+sea-orm-migration = { version = "2", optional = true, default-features = false, features = ["runtime-tokio-rustls"] }
+mongodb = { version = "3", optional = true }
+futures-util = { version = "0.3", optional = true }
+regex = { version = "1", optional = true }
+redis = { version = "1", optional = true, default-features = false, features = ["tokio-comp", "connection-manager"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+[workspace]

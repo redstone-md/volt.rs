@@ -1,0 +1,18 @@
+{
+  "extends": "fullstack",
+  "title": "SaaS starter",
+  "description": "Everything in the full-stack starter plus teams with roles and email invitations, plans with seat limits, Stripe Checkout, the customer portal and webhooks, and a React Bits landing page with pricing.",
+  "tags": [
+    "saas",
+    "teams",
+    "billing",
+    "stripe",
+    "auth",
+    "oauth",
+    "database",
+    "react-bits"
+  ],
+  "setup": [
+    "ui"
+  ]
+}
