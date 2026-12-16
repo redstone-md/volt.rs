@@ -2,7 +2,7 @@
 import { Fragment, Suspense, createElement as h, useContext, useMemo, use } from "react";
 import { AccessBoundary, ErrorBoundary, GlobalErrorBoundary } from "./boundaries.js";
 import { LayoutSegmentContext, OutletContext, RouterContext } from "./contexts.js";
-import { ACCESS_FIELDS } from "./errors.js";
+import { ACCESS_FIELDS, withDeniedAccess } from "./errors.js";
 import { flightEnabled, flightView } from "./flight.js";
 import { kindOf } from "./match.js";
 import { LocaleAlternates, Metadata, resolveMetadata } from "./metadata.js";
@@ -30,8 +30,9 @@ async function loadRoute(routes, id) {
 }
 
 /** Loads route modules and resolves metadata for a page state. */
-export async function createView(routes, state) {
-  const route = await loadRoute(routes, state.route);
+export async function createView(routes, loaded) {
+  const route = await loadRoute(routes, loaded.route);
+  const state = kindOf(route) === "app" ? withDeniedAccess(route, loaded) : loaded;
   if (kindOf(route) === "app" && flightEnabled()) return flightView(route, state);
   const resolve = kindOf(route) === "app" && !state.globalError;
   const metadata = resolve ? await resolveMetadata(route, pageProps(state), state.site, state) : null;

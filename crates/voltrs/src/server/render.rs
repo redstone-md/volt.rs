@@ -16,6 +16,7 @@ impl Server {
                     route: ERROR_ROUTE.into(),
                     status: 500,
                     error: Some(Error::internal("render failed").to_json(false)),
+                    denied: None,
                     ..state
                 };
                 let mode = if mode == RenderMode::Stream { RenderMode::Complete } else { mode };

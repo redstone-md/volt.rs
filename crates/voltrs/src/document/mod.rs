@@ -46,6 +46,10 @@ pub struct PageState {
     /// The segment showing its `forbidden` or `unauthorized` file after `forbidden()` or `unauthorized()`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub access: Option<AccessFallback>,
+    /// 401 or 403 when the page's Rust loader or guard refused it: the page renders its nearest `unauthorized`
+    /// or `forbidden` file instead, as after `unauthorized()` or `forbidden()`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub denied: Option<u16>,
     /// Set when `global-error.tsx` replaced the whole document because the root layout failed.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub global_error: bool,
