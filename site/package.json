@@ -6,7 +6,7 @@
     "docs": "node scripts/docs.mjs",
     "dev": "node scripts/docs.mjs && volt dev",
     "build": "node scripts/docs.mjs && volt export",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "node scripts/docs.mjs && tsc --noEmit"
   },
   "dependencies": {
     "@hugeicons/core-free-icons": "^4.5.0",
