@@ -1,11 +1,11 @@
 # volt.rs site
 
-The site at https://redstone-md.github.io/volt.rs/, built with volt itself and exported as static files.
+The site at https://volt.but.red/, built with volt itself and exported as static files.
 
 ```bash
 cd site
 npm install
-npm run dev      # http://localhost:3000/volt.rs/
+npm run dev      # http://localhost:3000/
 npm run build    # static site in out/
 ```
 

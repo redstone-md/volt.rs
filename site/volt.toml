@@ -1,13 +1,12 @@
-# The site is published to GitHub Pages at https://redstone-md.github.io/volt.rs/
+# The site is published to GitHub Pages at https://volt.but.red/ (public/CNAME)
 # by .github/workflows/site.yml. `npm run build` writes it to out/.
 
 [site]
 name = "volt.rs"
-url = "https://redstone-md.github.io"
+url = "https://volt.but.red"
 language = "en"
 
 [build]
-base_path = "/volt.rs"
 trailing_slash = true
 
 [seo]
