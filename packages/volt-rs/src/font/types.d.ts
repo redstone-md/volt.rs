@@ -29,7 +29,10 @@ export type FontResult<T> = T extends { variable: string } ? FontWithVariable : 
 
 /** Options of a Google font loader. Calls are compiled at build time, so every value must be a literal. */
 export interface GoogleFontOptions extends CommonFontOptions {
-  /** `"400"`, `["400", "700"]` or `"variable"`. Omitted: the variable weight axis, or 400 for static fonts. */
+  /**
+   * `"400"`, `["400", "700"]` or `"variable"`. Omitted: the variable weight axis, or the only weight of a static
+   * family; a static family with several weights needs it set.
+   */
   weight?: string | number | ReadonlyArray<string | number>;
   style?: "normal" | "italic" | ReadonlyArray<"normal" | "italic">;
   /** Unicode subsets to include, e.g. `["latin"]`. Fonts are preloaded only when subsets are given. */
