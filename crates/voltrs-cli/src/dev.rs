@@ -50,10 +50,15 @@ enum Process {
 struct Server(Option<Process>);
 
 impl Server {
+    /// Starts the built `binary`, or the runtime in this process for an app without Rust code. Call it only
+    /// after the previous server stopped: the binary runs from a copy that the previous one held open.
     fn start(project: &Project, binary: Option<&Path>) -> Self {
         let process = match binary {
             Some(binary) => {
-                match Command::new(binary).env("VOLT_ROOT", &project.root).current_dir(&project.root).spawn() {
+                let started = Self::stage(binary).and_then(|copy| {
+                    Command::new(copy).env("VOLT_ROOT", &project.root).current_dir(&project.root).spawn()
+                });
+                match started {
                     Ok(child) => Some(Process::Child(child)),
                     Err(error) => {
                         log::error(&format!("cannot start {}: {error}", binary.display()));
@@ -71,6 +76,17 @@ impl Server {
             }
         };
         Self(process)
+    }
+
+    /// Copies the cargo output to `volt-dev/` beside it. Windows cannot replace a running executable, so a
+    /// server run from the output itself would make the next `cargo build` fail while it answers requests.
+    fn stage(binary: &Path) -> std::io::Result<PathBuf> {
+        let name = binary.file_name().ok_or_else(|| std::io::Error::other("the binary path has no file name"))?;
+        let dir = binary.with_file_name("volt-dev");
+        std::fs::create_dir_all(&dir)?;
+        let copy = dir.join(name);
+        std::fs::copy(binary, &copy)?;
+        Ok(copy)
     }
 
     fn stop(&mut self) {
