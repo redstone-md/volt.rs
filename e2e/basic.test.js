@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { setup } from "./harness.js";
+import { backFromPushedEntry, setup } from "./harness.js";
 
 const { browser, check, done, base } = await setup();
 const page = await browser.newPage();
@@ -24,14 +24,8 @@ await check("Back from an entry the page pushed keeps the scroll position and da
   await page.goto(`${base}/overlay`, { waitUntil: "networkidle" });
   await page.click("#open");
   await page.locator("#overlay").waitFor();
-  const before = await page.evaluate(() => window.scrollY);
-  assert.ok(before > 0, "the button is below the fold");
-  const requests = [];
-  page.on("request", (request) => request.url().includes("/_volt/data") && requests.push(request.url()));
-  await page.goBack();
-  await page.waitForTimeout(300);
-  assert.equal(await page.evaluate(() => window.scrollY), before);
-  assert.deepEqual(requests, []);
+  assert.ok(await page.evaluate(() => window.scrollY > 0), "the button is below the fold");
+  assert.deepEqual(await backFromPushedEntry(page), { scrolled: 0, requests: 0 });
 });
 
 await done();
