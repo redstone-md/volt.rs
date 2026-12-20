@@ -73,9 +73,11 @@ await check("prefixed routes render with the locale on the server", async () => 
   assert.match(html, /<html lang="de"/);
   assert.match(html, /Hallo aus Rust/);
   assert.match(html, /id="loader-locale">de</);
+  assert.match(html, /<title>Über uns · i18n<\/title>/, "generateMetadata gets the locale");
   const en = await (await get("/about")).text();
   assert.match(en, /<html lang="en"/);
   assert.match(en, /Hello from Rust/);
+  assert.match(en, /<title>About · i18n<\/title>/);
   const post = await (await get("/de/blog/hello")).text();
   assert.match(post, /id="locale">de</);
   assert.equal((await get("/de/missing")).status, 404);
@@ -125,6 +127,7 @@ await check("Link keeps the current locale and switches locales on the client", 
   assert.equal(new URL(page.url()).pathname, "/de/about");
   assert.equal(await page.getAttribute("html", "lang"), "de");
   assert.equal(await page.textContent("#locale"), "de");
+  await page.waitForFunction(() => document.title === "Über uns · i18n");
   assert.equal(await page.getAttribute("#home", "href"), "/de");
   assert.equal(await page.getAttribute("#raw", "href"), "/about");
   await page.waitForFunction(() =>
