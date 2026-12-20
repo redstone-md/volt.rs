@@ -151,7 +151,7 @@ export default function Home({ data }: PageProps<"/">) {
 
 ## Статус
 
-volt.rs на версии 0.0.6. Ядро готово к использованию: маршрутизация (App Router и Pages Router), SSR с потоковой отдачей, гидрация, навигация, actions, метаданные, стили, статическая генерация и сборка покрыты end-to-end-тестами. React Server Components доступны экспериментально через `[build] rsc = true`, пока без Server Actions. См. [CHANGELOG.md](https://github.com/redstone-md/volt.rs/blob/main/CHANGELOG.md).
+volt.rs на версии 0.0.7. Ядро готово к использованию: маршрутизация (App Router и Pages Router), SSR с потоковой отдачей, гидрация, навигация, actions, метаданные, стили, статическая генерация и сборка покрыты end-to-end-тестами. React Server Components доступны экспериментально через `[build] rsc = true`, пока без Server Actions. См. [CHANGELOG.md](https://github.com/redstone-md/volt.rs/blob/main/CHANGELOG.md).
 
 ## Как внести вклад
 
