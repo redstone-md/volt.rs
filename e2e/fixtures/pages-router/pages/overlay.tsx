@@ -1,7 +1,8 @@
 import { useRouter } from "next/router";
 import { useState } from "react";
 
-// A tab kept in the query string by a shallow push, and an overlay that Back closes on top of it.
+// A tab kept in the query string by a shallow push, and an entry the page pushes itself on top of it, the way an
+// overlay that Back closes does.
 export default function Overlay() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
