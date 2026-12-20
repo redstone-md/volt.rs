@@ -196,7 +196,7 @@ router.refresh();
 router.prefetch("/settings");
 ```
 
-`<Link>` renders a plain `<a>`, so pages work without JavaScript. With JavaScript, navigation is client-side: volt fetches the target route's loader data from `/_volt/data` and its code chunk, then swaps the page without a full reload. Links prefetch when they enter the viewport and on hover. Scroll position is restored on back and forward.
+`<Link>` renders a plain `<a>`, so pages work without JavaScript. With JavaScript, navigation is client-side: volt fetches the target route's loader data from `/_volt/data` and its code chunk, then swaps the page without a full reload. Links prefetch when they enter the viewport and on hover. Scroll position is restored on back and forward. An entry the page pushes itself with `history.pushState`, the usual way to let Back close a modal, is left to the page: going back from it to the page's own entry keeps the page, its data and its scroll position.
 
 `useLinkStatus()` from `volt-rs/link` (or `next/link`) returns `{ pending }` for the nearest `<Link>` above the component: `true` from the click until the navigation it started has rendered, and only for the latest clicked link, so a spinner can sit inside the link. `onNavigate(event)` runs before a client-side navigation; `event.preventDefault()` cancels it, for example to block leaving a form with unsaved changes.
 

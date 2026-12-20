@@ -121,6 +121,12 @@ export function useHistorySync({ router, revalidate, load, commit, cancel, begin
     const onPopState = async (event) => {
       const key = event.state?.__volt;
       if (!key) return;
+      // Back from an entry the app pushed itself (`history.pushState` to open a modal, say) lands on the entry
+      // still shown: nothing was navigated, so the page keeps its data and scroll position.
+      if (entries.current.get(key)?.view === current.current) {
+        cancel();
+        return;
+      }
       const as = pathOf(location);
       if (beforePop.current && beforePop.current({ url: as, as, options: {} }) === false) {
         cancel();
