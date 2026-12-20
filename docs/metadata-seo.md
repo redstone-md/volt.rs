@@ -23,16 +23,16 @@ export const viewport = { themeColor: "#0a0a0a", colorScheme: "dark light" };
 ```
 
 ```tsx
-import type { PageProps } from "@volt/api";
+import type { MetadataProps } from "@volt/api";
 
-export async function generateMetadata({ data }: PageProps<"/blog/[slug]">) {
+export async function generateMetadata({ data }: MetadataProps<"/blog/[slug]">) {
   return { title: data.title, description: data.summary, openGraph: { type: "article", images: [data.cover] } };
 }
 ```
 
 Supported fields: `title` (string, `default`, `template`, `absolute`), `description`, `applicationName`, `generator`, `keywords`, `authors`, `creator`, `publisher`, `referrer`, `category`, `robots` (including `googleBot`), `alternates.canonical`, `alternates.languages`, `manifest`, `icons`, `openGraph`, `twitter`, `verification`, `other`, `metadataBase`; and `viewport` with `width`, `initialScale`, `maximumScale`, `userScalable`, `viewportFit`, `themeColor`, `colorScheme`.
 
-With [`[i18n]`](i18n.md), `alternates.languages` is filled automatically with an `hreflang` link per locale and `x-default`; languages you set win. `generateMetadata` and `generateViewport` also receive the active `locale` with `locales` and `defaultLocale` (type `MetadataProps`), so titles and descriptions can be translated.
+With [`[i18n]`](i18n.md), `alternates.languages` is filled automatically with an `hreflang` link per locale and `x-default`; languages you set win. `generateMetadata` and `generateViewport` also receive the active `locale` with `locales` and `defaultLocale` (`MetadataProps<"/route">` from `@volt/api` types them with the route's loader data), so titles and descriptions can be translated.
 
 Relative URLs in `openGraph.images`, `twitter.images`, `alternates` and `openGraph.url` are resolved against `metadataBase`, which defaults to `site.url` from `volt.toml`. The page title falls back to `site.name`.
 
