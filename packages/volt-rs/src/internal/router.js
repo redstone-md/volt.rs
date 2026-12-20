@@ -107,9 +107,12 @@ export function App({ routes, shells = {}, initial }) {
       if (shallow && url.pathname === location.pathname) {
         inflight.current = null;
         routerEvents.emit("beforeHistoryChange", as, { shallow });
+        const from = entries.current.get(history.state?.__volt)?.from ?? null;
         history[replace ? "replaceState" : "pushState"]({ ...history.state, __volt: key }, "", url.href);
         const state = { ...current.current.state, search: url.search, searchParams: searchParams(url.search) };
-        commit({ ...current.current, state }, url.hash ? { hash: url.hash.slice(1) } : target, event);
+        const view = { ...current.current, state };
+        entries.current.set(key, { from, view });
+        commit(view, url.hash ? { hash: url.hash.slice(1) } : target, event);
         return;
       }
       const base = current.current;
@@ -222,6 +225,8 @@ export function App({ routes, shells = {}, initial }) {
 
   const showNotFound = useCallback(async () => {
     const next = await createView(routes, { ...view.state, route: NOT_FOUND_ROUTE, status: 404 });
+    const key = history.state?.__volt;
+    if (key) entries.current.set(key, { from: entries.current.get(key)?.from ?? null, view: next });
     commit(next, null, null);
   }, [routes, view, commit]);
 

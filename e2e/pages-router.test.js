@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { setup } from "./harness.js";
+import { backFromPushedEntry, setup } from "./harness.js";
 
 const { browser, check, done, base } = await setup();
 const page = await browser.newPage();
@@ -176,6 +176,16 @@ await check("an app router page with an #__next element hydrates in place", asyn
   assert.equal(await page.evaluate(() => document.querySelector("#__next").parentElement.tagName), "BODY");
   await page.click("button:has-text('count 0')");
   await page.locator("button", { hasText: "count 1" }).waitFor();
+});
+
+await check("Back from an entry pushed after a shallow push keeps the scroll position and data", async () => {
+  await page.goto(`${base}/overlay`, { waitUntil: "networkidle" });
+  await page.click("#tab");
+  await page.locator("#tab", { hasText: "Tab 2" }).waitFor();
+  await page.click("#open");
+  await page.locator("#overlay").waitFor();
+  assert.ok(await page.evaluate(() => window.scrollY > 0), "the buttons are below the fold");
+  assert.deepEqual(await backFromPushedEntry(page), { scrolled: 0, requests: 0 });
 });
 
 await check("no runtime or hydration errors", async () => {
