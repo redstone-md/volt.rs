@@ -179,7 +179,10 @@ export interface Viewport {
   colorScheme?: "normal" | "light" | "dark" | "light dark" | "dark light";
 }
 
-export type GenerateMetadata<Data = undefined> = (props: PageProps<Data>) => Metadata | Promise<Metadata>;
+/** Props of `generateMetadata` and `generateViewport`: the page props with the active `[i18n]` locale. */
+export type MetadataProps<Data = undefined, P extends Params = Params> = PageProps<Data, P> & LocaleContext;
+
+export type GenerateMetadata<Data = undefined> = (props: MetadataProps<Data>) => Metadata | Promise<Metadata>;
 
 /** Pages Router: a page component with optional `getLayout`-style statics. */
 export type NextPage<P = {}, IP = P> = import("react").ComponentType<P> & { getInitialProps?: (context: unknown) => IP | Promise<IP> };

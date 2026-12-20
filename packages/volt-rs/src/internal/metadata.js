@@ -1,6 +1,6 @@
 import { createElement as h, Fragment } from "react";
 import { LOCALES, localizePath, withBase } from "./config.js";
-import { fillPattern } from "./pages.js";
+import { fillPattern, localeFields } from "./pages.js";
 
 const list = (value) => (value == null ? [] : Array.isArray(value) ? value : [value]);
 
@@ -70,7 +70,9 @@ function overridden(files, meta) {
  * `[i18n]` alternates for `state`. With `state.notFound` or `state.access` (the index of the segment showing its
  * `not-found`, `forbidden` or `unauthorized` file), only that segment and its parents count.
  */
-export async function resolveMetadata(route, props, site, state) {
+export async function resolveMetadata(route, pageProps, site, state) {
+  // The locale is not a route segment, and `useLocale()` is a hook, so the generators get it with the props.
+  const props = { ...pageProps, ...localeFields(state ?? {}) };
   const notFound = state?.notFound ?? state?.access?.index;
   const levels = [...route.segments.map((s) => [s.layout, s.files]), [route.page, route.files]];
   const shown = notFound == null ? levels : levels.slice(0, notFound + 1);

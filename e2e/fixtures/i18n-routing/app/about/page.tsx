@@ -1,7 +1,10 @@
 import type { PageProps } from "@volt/api";
+import type { MetadataProps } from "volt-rs";
 import { useLocale } from "volt-rs/navigation";
 
-export const metadata = { title: "About" };
+export function generateMetadata({ locale }: MetadataProps) {
+  return { title: locale === "de" ? "Über uns" : "About" };
+}
 
 export default function About({ data }: PageProps<"/about">) {
   return (
