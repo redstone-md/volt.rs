@@ -23,6 +23,7 @@ cargo test --workspace
 cargo build -p voltrs-cli            # target/debug/volt
 node scripts/intl-data.mjs           # regenerate the server's Intl data from Node's ICU
 node scripts/intl-check.mjs          # compare the server's Intl with ICU
+node scripts/google-fonts.mjs        # regenerate the volt-rs/font/google declarations from the Google Fonts catalog
 ```
 
 End-to-end check against a scaffolded app (uses local crates and packages):
