@@ -123,7 +123,7 @@ Not supported: the metric-adjusted fallback fonts that Next.js generates (`adjus
 
 ## Static files
 
-Files in `public/` are served from the site root (`public/robots.txt` at `/robots.txt`) with ETag revalidation.
+Files in `public/` are served from the site root (`public/robots.txt` at `/robots.txt`) with ETag revalidation. They answer single byte ranges (`Range: bytes=…`) with `206 Partial Content`, so video and audio can be seeked.
 
 ## Imported assets
 

@@ -2,11 +2,12 @@
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::ops::Range;
 use std::path::{Component, Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use bytes::Bytes;
-use http::{HeaderMap, HeaderValue, StatusCode, header};
+use http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 
 use crate::response::Response;
 
@@ -167,28 +168,99 @@ impl StaticAssets {
     }
 }
 
-/// Serves a file from `public/` with ETag revalidation.
-pub async fn serve_public(root: &Path, url_path: &str, headers: &HeaderMap) -> Option<Response> {
+/// The part of a file a `Range` header asks for.
+#[derive(Debug, PartialEq, Eq)]
+enum ByteRange {
+    /// No range, or one the server may ignore: a malformed or multi-part one.
+    Whole,
+    /// The bytes `start..end`.
+    Part(Range<u64>),
+    /// A range that starts past the end of the file.
+    Unsatisfiable,
+}
+
+impl ByteRange {
+    /// Reads a single `bytes=a-b`, `bytes=a-` or `bytes=-n` range of a file of `len` bytes.
+    fn parse(header: Option<&HeaderValue>, len: u64) -> Self {
+        let Some(spec) = header.and_then(|v| v.to_str().ok()).and_then(|v| v.trim().strip_prefix("bytes=")) else {
+            return Self::Whole;
+        };
+        let Some((first, last)) = spec.trim().split_once('-') else {
+            return Self::Whole;
+        };
+        // Digits only: `u64::from_str` would also take `+5`, which the range grammar does not.
+        let number =
+            |s: &str| Some(s.trim()).filter(|s| s.bytes().all(|b| b.is_ascii_digit())).and_then(|s| s.parse().ok());
+        let range = match (first.trim().is_empty(), number(first), number(last)) {
+            (true, _, Some(0)) => return Self::Unsatisfiable,
+            (true, _, Some(suffix)) => len.saturating_sub(suffix)..len,
+            (false, Some(start), None) if last.trim().is_empty() => start..len,
+            (false, Some(start), Some(end)) if start <= end => start..len.min(end.saturating_add(1)),
+            _ => return Self::Whole,
+        };
+        if range.start >= len { Self::Unsatisfiable } else { Self::Part(range) }
+    }
+}
+
+/// Reads `range` of an open file without loading the rest of it.
+async fn read_range(file: &mut tokio::fs::File, range: Range<u64>) -> std::io::Result<Vec<u8>> {
+    use tokio::io::{AsyncReadExt, AsyncSeekExt};
+    file.seek(std::io::SeekFrom::Start(range.start)).await?;
+    let mut body = vec![0; usize::try_from(range.end - range.start).map_err(std::io::Error::other)?];
+    file.read_exact(&mut body).await?;
+    Ok(body)
+}
+
+/// Whether an `If-None-Match` list names `etag`, ignoring weakness as RFC 9110 asks.
+fn matches_weakly(header: &HeaderValue, etag: &str) -> bool {
+    let Ok(list) = header.to_str() else { return false };
+    list.split(',').map(str::trim).any(|tag| tag == "*" || tag.trim_start_matches("W/") == etag)
+}
+
+/// Serves a file from `public/` with ETag revalidation and single byte ranges, so media can be seeked.
+pub async fn serve_public(root: &Path, url_path: &str, method: &Method, headers: &HeaderMap) -> Option<Response> {
     let path = safe_join(root, url_path)?;
-    let metadata = tokio::fs::metadata(&path).await.ok()?;
+    // The length, the ETag and the bytes come from one handle, so a file replaced meanwhile cannot mix versions.
+    let mut file = tokio::fs::File::open(&path).await.ok()?;
+    let metadata = file.metadata().await.ok()?;
     if !metadata.is_file() {
         return None;
     }
+    let len = metadata.len();
     let modified = metadata.modified().ok().and_then(|m| m.duration_since(UNIX_EPOCH).ok()).unwrap_or_default();
-    let etag = format!("W/\"{:x}-{:x}\"", metadata.len(), modified.as_secs());
+    // Strong, so `If-Range` can use it; `decorate` weakens it on a response it compresses.
+    let etag = format!("\"{:x}-{:x}\"", len, modified.as_secs());
     let cache = HeaderValue::from_static("public, max-age=0, must-revalidate");
     let tag = HeaderValue::from_str(&etag).ok()?;
-    if headers.get(header::IF_NONE_MATCH).is_some_and(|v| v.as_bytes() == etag.as_bytes()) {
+    if headers.get(header::IF_NONE_MATCH).is_some_and(|v| matches_weakly(v, &etag)) {
         return Some(
             Response::empty(StatusCode::NOT_MODIFIED).header(header::ETAG, tag).header(header::CACHE_CONTROL, cache),
         );
     }
-    let body = tokio::fs::read(&path).await.ok()?;
-    Some(
-        Response::with_type(StatusCode::OK, mime(&path), body)
-            .header(header::ETAG, tag)
-            .header(header::CACHE_CONTROL, cache),
-    )
+    // A range resumes a copy the client already has, so it is sent only while that copy is current. A date in
+    // `If-Range` cannot be checked without `Last-Modified`, so it gets the whole file too. Ranges are defined for
+    // GET alone, so HEAD describes the whole file.
+    let range = match headers.get(header::IF_RANGE) {
+        _ if method != Method::GET => ByteRange::Whole,
+        Some(validator) if validator.as_bytes() != etag.as_bytes() => ByteRange::Whole,
+        _ => ByteRange::parse(headers.get(header::RANGE), len),
+    };
+    let (status, body, content_range) = match range {
+        ByteRange::Whole => (StatusCode::OK, read_range(&mut file, 0..len).await.ok()?, None),
+        ByteRange::Part(range) => {
+            let content_range = format!("bytes {}-{}/{len}", range.start, range.end - 1);
+            (StatusCode::PARTIAL_CONTENT, read_range(&mut file, range).await.ok()?, Some(content_range))
+        }
+        ByteRange::Unsatisfiable => (StatusCode::RANGE_NOT_SATISFIABLE, Vec::new(), Some(format!("bytes */{len}"))),
+    };
+    let mut response = Response::with_type(status, mime(&path), body)
+        .header(header::ETAG, tag)
+        .header(header::CACHE_CONTROL, cache)
+        .header(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+    if let Some(value) = content_range.and_then(|v| HeaderValue::from_str(&v).ok()) {
+        response.headers.insert(header::CONTENT_RANGE, value);
+    }
+    Some(response)
 }
 
 #[cfg(test)]
@@ -213,6 +285,79 @@ mod tests {
         assert_eq!(assets.serve("js/main.js", &headers).unwrap().status, StatusCode::NOT_MODIFIED);
         headers.insert(header::IF_NONE_MATCH, HeaderValue::from_static("\"other\""));
         assert_eq!(assets.serve("js/main.js", &headers).unwrap().status, StatusCode::OK);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn parses_byte_ranges() {
+        let parse = |value: &str| ByteRange::parse(Some(&HeaderValue::from_str(value).unwrap()), 100);
+        assert_eq!(ByteRange::parse(None, 100), ByteRange::Whole);
+        assert_eq!(parse("bytes=10-19"), ByteRange::Part(10..20));
+        assert_eq!(parse("bytes=10-"), ByteRange::Part(10..100));
+        assert_eq!(parse("bytes=-30"), ByteRange::Part(70..100));
+        assert_eq!(parse("bytes=-300"), ByteRange::Part(0..100));
+        assert_eq!(parse("bytes=90-500"), ByteRange::Part(90..100));
+        assert_eq!(parse("bytes=100-"), ByteRange::Unsatisfiable);
+        assert_eq!(parse("bytes=-0"), ByteRange::Unsatisfiable);
+        assert_eq!(parse("bytes=20-10"), ByteRange::Whole);
+        assert_eq!(parse("bytes=0-1,5-6"), ByteRange::Whole);
+        assert_eq!(parse("items=0-1"), ByteRange::Whole);
+        assert_eq!(parse("bytes=+1-+2"), ByteRange::Whole);
+        assert_eq!(parse("bytes=-+5"), ByteRange::Whole);
+        assert_eq!(ByteRange::parse(Some(&HeaderValue::from_static("bytes=0-")), 0), ByteRange::Unsatisfiable);
+    }
+
+    #[tokio::test]
+    async fn serves_public_ranges() {
+        let dir = std::env::temp_dir().join(format!("volt-public-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("clip.mp4"), (0..=255u8).collect::<Vec<_>>()).unwrap();
+        let request = |range: Option<&'static str>, if_range: Option<HeaderValue>| {
+            let mut headers = HeaderMap::new();
+            if let Some(range) = range {
+                headers.insert(header::RANGE, HeaderValue::from_static(range));
+            }
+            if let Some(validator) = if_range {
+                headers.insert(header::IF_RANGE, validator);
+            }
+            headers
+        };
+
+        let serve = async |method: Method, headers: HeaderMap| {
+            serve_public(&dir, "/clip.mp4", &method, &headers).await.unwrap()
+        };
+
+        let whole = serve(Method::GET, request(None, None)).await;
+        assert_eq!(whole.status, StatusCode::OK);
+        assert_eq!(whole.headers[header::ACCEPT_RANGES], "bytes");
+        assert_eq!(whole.body.len(), 256);
+
+        let part = serve(Method::GET, request(Some("bytes=16-31"), None)).await;
+        assert_eq!(part.status, StatusCode::PARTIAL_CONTENT);
+        assert_eq!(part.headers[header::CONTENT_RANGE], "bytes 16-31/256");
+        assert_eq!(part.body.as_ref(), (16..32u8).collect::<Vec<_>>());
+
+        let outside = serve(Method::GET, request(Some("bytes=256-"), None)).await;
+        assert_eq!(outside.status, StatusCode::RANGE_NOT_SATISFIABLE);
+        assert_eq!(outside.headers[header::CONTENT_RANGE], "bytes */256");
+
+        let head = serve(Method::HEAD, request(Some("bytes=256-"), None)).await;
+        assert_eq!(head.status, StatusCode::OK);
+        assert!(head.headers.get(header::CONTENT_RANGE).is_none());
+
+        let etag = whole.headers[header::ETAG].clone();
+        let resumed = serve(Method::GET, request(Some("bytes=16-31"), Some(etag.clone()))).await;
+        assert_eq!(resumed.status, StatusCode::PARTIAL_CONTENT);
+        let restarted =
+            serve(Method::GET, request(Some("bytes=16-31"), Some(HeaderValue::from_static("\"old\"")))).await;
+        assert_eq!(restarted.status, StatusCode::OK);
+        assert_eq!(restarted.body.len(), 256);
+
+        // A copy gzipped on the fly carries the weak form of the ETag.
+        let mut revalidate = HeaderMap::new();
+        let list = format!("\"other\", W/{}", etag.to_str().unwrap());
+        revalidate.insert(header::IF_NONE_MATCH, HeaderValue::from_str(&list).unwrap());
+        assert_eq!(serve(Method::GET, revalidate).await.status, StatusCode::NOT_MODIFIED);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

@@ -129,7 +129,9 @@ impl Server {
                 if let Some(response) = self.current().metadata.serve(&path, ctx.uri().query(), ctx.headers()) {
                     return response.into();
                 }
-                if let Some(response) = serve_public(&self.config.public_dir(), &path, ctx.headers()).await {
+                if let Some(response) =
+                    serve_public(&self.config.public_dir(), &path, ctx.method(), ctx.headers()).await
+                {
                     return response.into();
                 }
                 if let Some(response) = self.seo(ctx, &path).await {
@@ -158,9 +160,11 @@ impl Server {
         for (name, value) in &self.config.headers {
             response.set_header(name, value);
         }
+        // A byte range counts bytes of the file as stored, so it is never encoded, though the whole file may be.
+        let ranged = response.headers.contains_key(header::CONTENT_RANGE);
         if !self.config.server.compress
             || response.headers.contains_key(header::CONTENT_ENCODING)
-            || (reply.stream.is_none() && response.body.len() < 1024)
+            || (!ranged && reply.stream.is_none() && response.body.len() < 1024)
             // A handler stream, server-sent events say, must reach the client chunk by chunk.
             || matches!(reply.stream, Some(Either::Right(_)))
         {
@@ -170,6 +174,19 @@ impl Server {
         if !compressible(content_type) || !crate::assets::accepts(request).1 {
             return;
         }
+        if ranged {
+            // The identity range still carries the `Vary` of the gzipped whole file, as RFC 9110 asks of a 206.
+            response.headers.append(header::VARY, HeaderValue::from_static("Accept-Encoding"));
+            return;
+        }
+        // The gzipped bytes differ from the stored ones, which a strong ETag would vouch for.
+        if let Some(etag) = response.headers.get(header::ETAG).filter(|v| !v.as_bytes().starts_with(b"W/"))
+            && let Ok(weak) = HeaderValue::from_bytes(&[b"W/", etag.as_bytes()].concat())
+        {
+            response.headers.insert(header::ETAG, weak);
+        }
+        // Ranges would count bytes of the gzipped body, which differs from one compression to the next.
+        response.headers.remove(header::ACCEPT_RANGES);
         if let Some(Either::Left(stream)) = reply.stream.as_mut() {
             stream.gzip();
             response.headers.insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
