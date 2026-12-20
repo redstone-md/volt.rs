@@ -160,6 +160,8 @@ impl Server {
         }
         if !self.config.server.compress
             || response.headers.contains_key(header::CONTENT_ENCODING)
+            // A byte range counts bytes of the file as stored, so it cannot be encoded.
+            || response.headers.contains_key(header::CONTENT_RANGE)
             || (reply.stream.is_none() && response.body.len() < 1024)
             // A handler stream, server-sent events say, must reach the client chunk by chunk.
             || matches!(reply.stream, Some(Either::Right(_)))
@@ -181,6 +183,8 @@ impl Server {
             && let Ok(compressed) = encoder.finish()
         {
             response.body = compressed.into();
+            // Ranges would count bytes of the gzipped body, which differs from one compression to the next.
+            response.headers.remove(header::ACCEPT_RANGES);
             response.headers.insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
             response.headers.append(header::VARY, HeaderValue::from_static("Accept-Encoding"));
         }
