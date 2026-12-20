@@ -210,6 +210,12 @@ async fn read_range(path: &Path, range: Range<u64>) -> std::io::Result<Vec<u8>> 
     Ok(body)
 }
 
+/// Whether an `If-None-Match` list names `etag`, ignoring weakness as RFC 9110 asks.
+fn matches_weakly(header: &HeaderValue, etag: &str) -> bool {
+    let Ok(list) = header.to_str() else { return false };
+    list.split(',').map(str::trim).any(|tag| tag == "*" || tag.trim_start_matches("W/") == etag)
+}
+
 /// Serves a file from `public/` with ETag revalidation and single byte ranges, so media can be seeked.
 pub async fn serve_public(root: &Path, url_path: &str, headers: &HeaderMap) -> Option<Response> {
     let path = safe_join(root, url_path)?;
@@ -219,19 +225,20 @@ pub async fn serve_public(root: &Path, url_path: &str, headers: &HeaderMap) -> O
     }
     let len = metadata.len();
     let modified = metadata.modified().ok().and_then(|m| m.duration_since(UNIX_EPOCH).ok()).unwrap_or_default();
-    let etag = format!("W/\"{:x}-{:x}\"", len, modified.as_secs());
+    // Strong, so `If-Range` can use it; `decorate` weakens it on a response it compresses.
+    let etag = format!("\"{:x}-{:x}\"", len, modified.as_secs());
     let cache = HeaderValue::from_static("public, max-age=0, must-revalidate");
     let tag = HeaderValue::from_str(&etag).ok()?;
-    if headers.get(header::IF_NONE_MATCH).is_some_and(|v| v.as_bytes() == etag.as_bytes()) {
+    if headers.get(header::IF_NONE_MATCH).is_some_and(|v| matches_weakly(v, &etag)) {
         return Some(
             Response::empty(StatusCode::NOT_MODIFIED).header(header::ETAG, tag).header(header::CACHE_CONTROL, cache),
         );
     }
-    // `If-Range` needs a strong validator and this ETag is weak, so a conditional range gets the whole file.
-    let range = if headers.contains_key(header::IF_RANGE) {
-        ByteRange::Whole
-    } else {
-        ByteRange::parse(headers.get(header::RANGE), len)
+    // A range resumes a copy the client already has, so it is sent only while that copy is current. A date in
+    // `If-Range` cannot be checked without `Last-Modified`, so it gets the whole file too.
+    let range = match headers.get(header::IF_RANGE) {
+        Some(validator) if validator.as_bytes() != etag.as_bytes() => ByteRange::Whole,
+        _ => ByteRange::parse(headers.get(header::RANGE), len),
     };
     let (status, body, content_range) = match range {
         ByteRange::Whole => (StatusCode::OK, tokio::fs::read(&path).await.ok()?, None),
@@ -298,34 +305,44 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("volt-public-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("clip.mp4"), (0..=255u8).collect::<Vec<_>>()).unwrap();
-        let request = |range: Option<&'static str>, if_range: bool| {
+        let request = |range: Option<&'static str>, if_range: Option<HeaderValue>| {
             let mut headers = HeaderMap::new();
             if let Some(range) = range {
                 headers.insert(header::RANGE, HeaderValue::from_static(range));
             }
-            if if_range {
-                headers.insert(header::IF_RANGE, HeaderValue::from_static("\"old\""));
+            if let Some(validator) = if_range {
+                headers.insert(header::IF_RANGE, validator);
             }
             headers
         };
 
-        let whole = serve_public(&dir, "/clip.mp4", &request(None, false)).await.unwrap();
+        let whole = serve_public(&dir, "/clip.mp4", &request(None, None)).await.unwrap();
         assert_eq!(whole.status, StatusCode::OK);
         assert_eq!(whole.headers[header::ACCEPT_RANGES], "bytes");
         assert_eq!(whole.body.len(), 256);
 
-        let part = serve_public(&dir, "/clip.mp4", &request(Some("bytes=16-31"), false)).await.unwrap();
+        let part = serve_public(&dir, "/clip.mp4", &request(Some("bytes=16-31"), None)).await.unwrap();
         assert_eq!(part.status, StatusCode::PARTIAL_CONTENT);
         assert_eq!(part.headers[header::CONTENT_RANGE], "bytes 16-31/256");
         assert_eq!(part.body.as_ref(), (16..32u8).collect::<Vec<_>>());
 
-        let outside = serve_public(&dir, "/clip.mp4", &request(Some("bytes=256-"), false)).await.unwrap();
+        let outside = serve_public(&dir, "/clip.mp4", &request(Some("bytes=256-"), None)).await.unwrap();
         assert_eq!(outside.status, StatusCode::RANGE_NOT_SATISFIABLE);
         assert_eq!(outside.headers[header::CONTENT_RANGE], "bytes */256");
 
-        let conditional = serve_public(&dir, "/clip.mp4", &request(Some("bytes=16-31"), true)).await.unwrap();
-        assert_eq!(conditional.status, StatusCode::OK);
-        assert_eq!(conditional.body.len(), 256);
+        let etag = whole.headers[header::ETAG].clone();
+        let resumed = serve_public(&dir, "/clip.mp4", &request(Some("bytes=16-31"), Some(etag.clone()))).await.unwrap();
+        assert_eq!(resumed.status, StatusCode::PARTIAL_CONTENT);
+        let changed = Some(HeaderValue::from_static("\"old\""));
+        let restarted = serve_public(&dir, "/clip.mp4", &request(Some("bytes=16-31"), changed)).await.unwrap();
+        assert_eq!(restarted.status, StatusCode::OK);
+        assert_eq!(restarted.body.len(), 256);
+
+        // A copy gzipped on the fly carries the weak form of the ETag.
+        let mut revalidate = HeaderMap::new();
+        let list = format!("\"other\", W/{}", etag.to_str().unwrap());
+        revalidate.insert(header::IF_NONE_MATCH, HeaderValue::from_str(&list).unwrap());
+        assert_eq!(serve_public(&dir, "/clip.mp4", &revalidate).await.unwrap().status, StatusCode::NOT_MODIFIED);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

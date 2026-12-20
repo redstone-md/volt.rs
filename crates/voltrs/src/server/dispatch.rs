@@ -172,6 +172,12 @@ impl Server {
         if !compressible(content_type) || !crate::assets::accepts(request).1 {
             return;
         }
+        // The gzipped bytes differ from the stored ones, which a strong ETag would vouch for.
+        if let Some(etag) = response.headers.get(header::ETAG).filter(|v| !v.as_bytes().starts_with(b"W/"))
+            && let Ok(weak) = HeaderValue::from_bytes(&[b"W/", etag.as_bytes()].concat())
+        {
+            response.headers.insert(header::ETAG, weak);
+        }
         if let Some(Either::Left(stream)) = reply.stream.as_mut() {
             stream.gzip();
             response.headers.insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
