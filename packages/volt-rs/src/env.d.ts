@@ -1,3 +1,14 @@
+// `process.env.NAME` is inlined at build time; in the browser a name without a value reads as `undefined`.
+// The shapes match `@types/node`, so both can be loaded at once.
+declare namespace NodeJS {
+  interface ProcessEnv {
+    [key: string]: string | undefined;
+  }
+  interface Process {
+    env: ProcessEnv;
+  }
+}
+declare var process: NodeJS.Process;
 // CSS module declarations come first: TypeScript picks the first of equally specific wildcard patterns.
 declare module "*.module.css" {
   const classes: { readonly [key: string]: string };

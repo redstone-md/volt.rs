@@ -50,6 +50,12 @@ impl<'a> Bundle<'a> {
         let env = if self.dev { "development" } else { "production" };
         let mut define: Vec<(String, String)> = vec![("process.env.NODE_ENV".into(), format!("{env:?}"))];
         define.extend(crate::env::public().into_iter().map(|(k, v)| (format!("process.env.{k}"), format!("{v:?}"))));
+        if client {
+            // Browsers have no `process`: a name without a define of its own, an unset `VOLT_PUBLIC_*` say, reads
+            // as `undefined` instead of throwing. A whole `process.env.NAME` is replaced before its `process.env`
+            // part, so the inlined names are kept.
+            define.push(("process.env".into(), "{}".into()));
+        }
         let config = &self.project.config;
         let optimize_images = config.images.optimize && !voltrs::config::is_export();
         define.extend([
