@@ -37,15 +37,15 @@ The `store` template is a full online store on top of `fullstack`: catalog, cart
 
 Same app (shadcn/ui + Tailwind todo list with server actions), same machine (4 vCPU), `oha -c 64 -z 10s`:
 
-| | **volt.rs 0.0.6** | Next.js 16.5 |
+| | **volt.rs 0.0.7** | Next.js 16.5 |
 | --- | ---: | ---: |
-| Dynamic SSR page | **1,189 req/s** · p50 53 ms | 331 req/s · p50 190 ms |
-| Static page | **34,755 req/s** · p50 1.8 ms | 1,877 req/s · p50 32 ms |
-| Memory, idle | **19 MB** | 84 MB |
-| Memory, under load | **45 MB** | 269 MB |
-| Memory, peak at 256 connections | **56 MB** | 318 MB |
-| Cold start to first response | **59 ms** | 612 ms |
-| Production build | **1.3 s** | 5.6 s |
+| Dynamic SSR page | **1,304 req/s** · p50 49 ms | 328 req/s · p50 196 ms |
+| Static page | **38,275 req/s** · p50 1.6 ms | 1,962 req/s · p50 31 ms |
+| Memory, idle | **20 MB** | 95 MB |
+| Memory, under load | **47 MB** | 276 MB |
+| Memory, peak at 256 connections | **56 MB** | 367 MB |
+| Cold start to first response | **51 ms** | 494 ms |
+| Production build | **1.2 s** | 5.7 s |
 | Runtime to deploy | one 12 MB binary + assets | Node.js + `node_modules` |
 
 `next start` runs as a single Node.js process with default settings; volt renders on an elastic pool of QuickJS workers: one when idle, up to one per core (at most 4 by default) under load. Benchmarks are in [`docs/benchmarks.md`](https://github.com/redstone-md/volt.rs/blob/main/docs/benchmarks.md) with the exact setup so you can reproduce them, along with runs under tight memory and CPU limits.

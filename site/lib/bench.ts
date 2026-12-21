@@ -29,6 +29,13 @@ export const METRICS: Metric[] = [
 
 export const RELEASES: Release[] = [
   {
+    version: "0.0.7",
+    date: "21 Dec 2026",
+    next: "16.5.3",
+    note: "Measured on another 4 vCPU machine with 8 GB of RAM, so compare the ratios with earlier releases rather than the absolute numbers.",
+    values: { dyn: [1304, 328], dyn256: [1293, 396], stat: [38275, 1962], p50: [49, 196], p99: [62, 421], p99_256: [242, 4337], sp50: [1.6, 31], idle: [20, 95], load: [47, 276], peak: [56, 367], cool: [30, 154], start: [51, 494], build: [1.2, 5.7] },
+  },
+  {
     version: "0.0.6",
     date: "15 Dec 2026",
     next: "16.5.2",
