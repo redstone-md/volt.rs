@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.7
 
 - A `VOLT_PUBLIC_*` or `NEXT_PUBLIC_*` variable that is not set at build time reads as `undefined` in the browser instead of throwing `process is not defined`, and `volt-rs/env` types `process.env`, so `tsc` accepts it without `@types/node`.
 - `volt dev` on Windows applies changes to Rust code again. The server ran from cargo's output file, which Windows keeps locked while it runs, so the next `cargo build` failed with `Access is denied` and the old server kept answering. It now runs from a copy in `target/debug/volt-dev/`, and the previous server keeps answering while the new one compiles.

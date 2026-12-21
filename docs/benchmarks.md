@@ -6,12 +6,33 @@ Every release is measured again: see [Updating the numbers](#updating-the-number
 
 ## Setup
 
-- Machine: 4 vCPU, 16 GB RAM, Linux 6.18. Load generator and server on the same machine.
+- Machine: 4 vCPU and 8 GB RAM on Linux 6.12 since 0.0.7 (16 GB and Linux 6.18 before). Load generator and server on the same machine.
 - Load: [oha](https://github.com/hatoo/oha) 1.17, `oha -z 10s -c 64 --no-tui <url>`, after one warm-up second.
 - App: the `default` volt template (shadcn/ui card, input, buttons, lucide icons, Tailwind CSS v4, todo list from a loader, two server actions). The Next.js app is the same UI ported to the current Next.js release with server components, `export const dynamic = "force-dynamic"` on `/` and server actions with `revalidatePath`.
 - volt: `volt build`, then the release server binary with default `volt.toml` (one render worker per CPU).
 - Next.js: `next build`, then `next start` (a single Node.js 22 process, default settings).
 - Memory: resident set size of all server processes, idle after startup and right after the load runs.
+
+## Results (volt.rs 0.0.7, 21 Dec 2026)
+
+Next.js 16.5.3 on Node.js 22.24, oha 1.17, 4 vCPU (AMD EPYC 9554) and 8 GB RAM, both servers in one Docker container with host networking. Two server starts with two runs each, averaged; the volt runs differed by up to 10 % on `/` and 18 % on `/about`. The first Next.js run after a start is about a third slower than the second while V8 warms up, so its `/` average sits between the two. Default `volt.toml`.
+
+| Metric | volt.rs 0.0.7 | Next.js 16.5.3 | Ratio |
+| --- | ---: | ---: | ---: |
+| `/` dynamic SSR, req/s (`-c 64`) | 1,304 | 328 | 4.0× |
+| `/` p50 / p99 latency | 49 ms / 62 ms | 196 ms / 421 ms | |
+| `/` req/s and p99 at `-c 256` for 20 s | 1,293 / 242 ms | 396 / 4,337 ms | |
+| `/about` static, req/s | 38,275 | 1,962 | 19.5× |
+| `/about` p50 / p99 latency | 1.6 ms / 3.5 ms | 31 ms / 50 ms | |
+| RSS idle | 20 MB | 95 MB | 4.8× less |
+| RSS after 10 s at `-c 64` | 47 MB | 276 MB | 5.9× less |
+| Peak RSS over 20 s at `-c 256` | 56 MB | 367 MB | 6.6× less |
+| RSS 35 s after the load stops | 30 MB | 154 MB | |
+| Start to first response | 51 ms | 494 ms | |
+| Production build (Rust already compiled) | 1.2 s | 5.7 s | |
+| Deploy size | 12 MB binary + 3.5 MB `.volt` | 29 MB `.next` + 464 MB `node_modules` | |
+
+This machine has 8 GB of RAM instead of 16 GB and a different CPU than the 0.0.6 run, so compare the ratios rather than the absolute numbers across releases.
 
 ## Results (volt.rs 0.0.6, 15 Dec 2026)
 

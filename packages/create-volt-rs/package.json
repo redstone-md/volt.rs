@@ -1,6 +1,6 @@
 {
   "name": "create-volt-rs",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "description": "Create a volt.rs app: React on a Rust server",
   "license": "MIT",
   "type": "module",

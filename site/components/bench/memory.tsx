@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { TRACE } from "@/lib/data";
 
 const PHASES: [number, number, string][] = [[0, 5, "Idle"], [5, 20, "/ at 64 connections"], [20, 30, "/about at 64"], [30, 45, "/ at 256"], [45, 80, "After the load"]];
-const W = 800, H = 280, MAX = 360;
+const W = 800, H = 280, MAX = 400;
 const x = (t: number) => (t / 80) * W;
 const y = (mb: number) => H - (mb / MAX) * H;
 const line = (k: "volt" | "next", upTo: number) => TRACE.filter((p) => p.t <= upTo).map((p, i) => `${i ? "L" : "M"}${x(p.t)} ${y(p[k])}`).join("");

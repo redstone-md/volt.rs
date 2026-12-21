@@ -49,7 +49,7 @@ export default function Home() {
         </div>
         <div className="absolute inset-x-0 bottom-0 -z-10 h-48 bg-gradient-to-b from-transparent to-ink" />
         <Link href="/benchmarks" className="mb-8 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-sm backdrop-blur">
-          <span className="rounded-full bg-volt px-2 py-0.5 text-xs font-semibold text-black">0.0.6</span>
+          <span className="rounded-full bg-volt px-2 py-0.5 text-xs font-semibold text-black">{M.volt}</span>
           <ShinyText text={`Measured against Next.js ${M.next} on ${M.date}`} speed={3} />
         </Link>
         <h1 className="max-w-4xl text-5xl font-semibold leading-[1.02] tracking-tight sm:text-7xl md:text-8xl">
